@@ -34,7 +34,7 @@ repositories {
 }
 
 base {
-    archivesName.set("iris-fabric")
+    archivesName.set("Utylith-Mods")
 }
 
 dependencies {
@@ -136,4 +136,17 @@ tasks {
     }
 
     jar.get().destinationDirectory = rootDir.resolve("build").resolve("libs")
+}
+
+val MINECRAFT_VERSION: String by rootProject.extra
+
+tasks.register<Copy>("packageArtifact") {
+    dependsOn(tasks.named("jar"))
+    val jarFile = tasks.named<Jar>("jar").get().archiveFile
+    into(rootDir.resolve("build").resolve("libs"))
+    from(jarFile)
+    rename { "Utylith-Mods-${MINECRAFT_VERSION}-Fabric.jar" }
+    doLast {
+        println("Packaged artifact: ${destinationDir.resolve("Utylith-Mods-${MINECRAFT_VERSION}-Fabric.jar")}")
+    }
 }
