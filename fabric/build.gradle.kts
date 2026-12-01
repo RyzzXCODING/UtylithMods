@@ -145,7 +145,8 @@ tasks {
 
 tasks.register<Copy>("packageArtifact") {
     dependsOn(tasks.named("remapJar"))
-    val remappedJar = tasks.named<Jar>("remapJar").get().archiveFile
+    val remapTask = tasks.named("remapJar").get() as org.gradle.api.tasks.bundling.AbstractArchiveTask
+    val remappedJar = remapTask.archiveFile
     into(rootDir.resolve("build").resolve("libs"))
     from(remappedJar)
     rename { "Utylith-Mods-${MINECRAFT_VERSION}-Fabric.jar" }
