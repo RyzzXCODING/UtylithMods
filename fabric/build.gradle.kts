@@ -138,8 +138,6 @@ tasks {
     jar.get().destinationDirectory = rootDir.resolve("build").resolve("libs")
 }
 
-val MINECRAFT_VERSION: String by rootProject.extra
-
 tasks.register<Copy>("packageArtifact") {
     dependsOn(tasks.named("jar"))
     val jarFile = tasks.named<Jar>("jar").get().archiveFile
