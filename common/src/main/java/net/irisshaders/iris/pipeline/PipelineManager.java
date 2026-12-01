@@ -1,6 +1,6 @@
 package net.irisshaders.iris.pipeline;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.shaderpack.materialmap.NamespacedId;
 import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
@@ -34,8 +34,8 @@ public class PipelineManager {
 			pipelinesPerDimension.put(currentDimension, pipeline);
 
 			if (WorldRenderingSettings.INSTANCE.isReloadRequired()) {
-				if (Minecraft.getInstance().levelExtractor != null) {
-					Minecraft.getInstance().levelExtractor.allChanged();
+				if (Minecraft.getInstance().levelRenderer != null) {
+					Minecraft.getInstance().levelRenderer.allChanged();
 				}
 
 				WorldRenderingSettings.INSTANCE.clearReloadRequired();

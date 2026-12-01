@@ -22,20 +22,17 @@ public class ShaderSynthesizer {
 		shader.append("""
 			layout(std140) uniform DynamicTransforms {
 			    mat4 ModelViewMat;
-			    mat4 TextureMat;
 			    vec4 ColorModulator;
 			    vec3 ModelOffset;
+			    mat4 TextureMat;
 			};
 			""");
 		shader.append("""
 			layout(std140) uniform Globals {
-			    ivec3 CameraBlockPos;
-			    float GlintAlpha;
-			    vec3 CameraOffset;
-			    float GameTime;
 			    vec2 ScreenSize;
+			    float GlintAlpha;
+			    float GameTime;
 			    int MenuBlurRadius;
-			    int UseRgss;
 			};
 			""");
 		shader.append("in vec3 Position;\n");
@@ -160,7 +157,7 @@ public class ShaderSynthesizer {
 			shader.append("in ivec2 UV2;\n");
 			shader.append("out vec2 lightCoord;\n");
 
-			main.append("    lightCoord = clamp(vec2(UV2 + 8) / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0));\n");
+			main.append("    lightCoord = clamp(UV2 / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0));\n");
 		}
 
 

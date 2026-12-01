@@ -1,7 +1,7 @@
 package net.irisshaders.iris.pipeline;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import net.caffeinemc.mods.sodium.client.render.chunk.vertex.format.ChunkMeshFormats;
@@ -10,6 +10,7 @@ import net.irisshaders.iris.features.FeatureFlags;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.helpers.Tri;
 import net.irisshaders.iris.mixin.LevelRendererAccessor;
+import net.irisshaders.iris.pipeline.programs.SodiumPrograms;
 import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
 import net.irisshaders.iris.shaderpack.properties.CloudSetting;
 import net.irisshaders.iris.shaderpack.properties.ParticleRenderingSettings;
@@ -18,9 +19,7 @@ import net.irisshaders.iris.uniforms.FrameUpdateNotifier;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import org.lwjgl.opengl.ARBClipControl;
-import org.lwjgl.opengl.GL;
+import net.minecraft.client.renderer.state.CameraRenderState;
 
 import java.util.List;
 import java.util.OptionalInt;
@@ -39,7 +38,6 @@ public class VanillaRenderingPipeline implements WorldRenderingPipeline {
 
 	@Override
 	public void beginLevelRendering() {
-
 		// Use the default Minecraft framebuffer and ensure that no programs are in use
 		GlStateManager._glUseProgram(0);
 	}
@@ -117,6 +115,12 @@ public class VanillaRenderingPipeline implements WorldRenderingPipeline {
 	@Override
 	public void destroy() {
 		// stub: nothing to do here
+	}
+
+	@Override
+	public SodiumPrograms getSodiumPrograms() {
+		// no shaders to override
+		return null;
 	}
 
 	@Override

@@ -3,9 +3,9 @@ package net.irisshaders.iris.vertices.sodium.terrain;
 import net.caffeinemc.mods.sodium.api.util.ColorABGR;
 import net.caffeinemc.mods.sodium.api.util.ColorARGB;
 import net.caffeinemc.mods.sodium.client.render.chunk.vertex.format.ChunkVertexEncoder;
+import net.irisshaders.iris.pipeline.programs.GlUniformMatrix3f;
 import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
 import net.irisshaders.iris.vertices.ExtendedDataHelper;
-import org.lwjgl.system.MemoryUtil;
 import net.irisshaders.iris.vertices.NormI8;
 import net.irisshaders.iris.vertices.NormalHelper;
 import net.minecraft.util.Mth;
@@ -80,8 +80,8 @@ public class XHFPTerrainVertex implements ChunkVertexEncoder {
 	}
 
 	private static int encodeLight(int light) {
-		int sky = Mth.clamp(light >>> 16 & 255, 0, 240);
-		int block = Mth.clamp(light >>> 0 & 255, 0, 240);
+		int sky = Mth.clamp(light >>> 16 & 255, 8, 248);
+		int block = Mth.clamp(light >>> 0 & 255, 8, 248);
 		return block << 0 | sky << 8;
 	}
 

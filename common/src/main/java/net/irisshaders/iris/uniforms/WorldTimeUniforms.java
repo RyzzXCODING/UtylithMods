@@ -24,11 +24,11 @@ public final class WorldTimeUniforms {
 		uniforms
 			.uniform1i(PER_TICK, "worldTime", WorldTimeUniforms::getWorldDayTime)
 			.uniform1i(PER_TICK, "worldDay", WorldTimeUniforms::getWorldDay)
-			.uniform1i(PER_TICK, "moonPhase", () -> Minecraft.getInstance().gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.MOON_PHASE, CapturedRenderingState.INSTANCE.getTickDelta()).index());
+			.uniform1i(PER_TICK, "moonPhase", () -> Minecraft.getInstance().gameRenderer.getMainCamera().attributeProbe().getValue(EnvironmentAttributes.MOON_PHASE, CapturedRenderingState.INSTANCE.getTickDelta()).index());
 	}
 
 	static int getWorldDayTime() {
-		long timeOfDay = getWorld().getDefaultClockTime();
+		long timeOfDay = getWorld().getDayTime();
 
 		if (Iris.getCurrentDimension() == DimensionId.END || Iris.getCurrentDimension() == DimensionId.NETHER) {
 			// If the dimension is the nether or the end, don't override the fixed time.
@@ -43,7 +43,7 @@ public final class WorldTimeUniforms {
 	}
 
 	private static int getWorldDay() {
-		long timeOfDay = getWorld().getDefaultClockTime();
+		long timeOfDay = getWorld().getDayTime();
 		long day = timeOfDay / 24000L;
 
 		return (int) day;

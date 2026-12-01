@@ -25,7 +25,6 @@ public class VanillaTransformer {
 		}
 
 		CommonTransformer.transform(t, tree, root, parameters, false);
-		CommonTransformer.replaceMidBlock(t, tree, root, parameters);
 
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 			"const float mc_chunkFade = -1.0;",
@@ -52,9 +51,9 @@ public class VanillaTransformer {
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS, """
 			layout(std140) uniform iris_DynamicTransforms {
 			    mat4 ModelViewMat;
-			    mat4 TextureMat;
 			    vec4 ColorModulator;
 			    vec3 ModelOffset;
+			    mat4 TextureMat;
 			} iris_transforms;
 			""",
 			"""
@@ -65,17 +64,14 @@ public class VanillaTransformer {
 			"""
 				layout(std140) uniform iris_Globals {
     ivec3 CameraBlockPos;
-    float GlintAlpha;
     vec3 CameraOffset;
-    float GameTime;
     vec2 ScreenSize;
+    float GlintAlpha;
+    float GameTime;
     int MenuBlurRadius;
-    int UseRgss;
 				} iris_globalInfo;
 				""");
 		if (parameters.type.glShaderType == ShaderType.VERTEX) {
-			CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
-
 			// Alias of gl_MultiTexCoord1 on 1.15+ for OptiFine
 			// See https://github.com/IrisShaders/Iris/issues/1149
 			root.rename("gl_MultiTexCoord2", "gl_MultiTexCoord1");
@@ -133,11 +129,9 @@ public class VanillaTransformer {
 				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 					"in vec4 iris_Color;");
 			}
-		} else if (parameters.inputs.isGlint() && !parameters.inputs.hasOverlay()) {
+		} else if (parameters.inputs.isGlint()) {
 			// iris_ColorModulator should be applied regardless of the alpha test state.
 			root.replaceReferenceExpressions(t, "gl_Color", "vec4(iris_transforms.ColorModulator.rgb, iris_transforms.ColorModulator.a * iris_globalInfo.GlintAlpha)");
-			//root.replaceReferenceExpressions(t, "gl_Color", "iris_transforms.ColorModulator");
-
 		} else {
 			// iris_ColorModulator should be applied regardless of the alpha test state.
 			root.replaceReferenceExpressions(t, "gl_Color", "iris_transforms.ColorModulator");
@@ -166,7 +160,7 @@ public class VanillaTransformer {
 			"uniform mat4 iris_LightmapTextureMatrix;");
 
 		// TODO: More solid way to handle texture matrices
-		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix0, parameters.inputs.isGlint() && parameters.inputs.hasOverlay() ? "mat4(1.0)" : "iris_transforms.TextureMat");
+		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix0, "iris_transforms.TextureMat");
 		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix1, "iris_LightmapTextureMatrix");
 
 		// TODO: Should probably add the normal matrix as a proper uniform that's
@@ -346,9 +340,18 @@ public class VanillaTransformer {
 		root.replaceReferenceExpressions(t, "gl_ModelViewProjectionMatrix",
 			"(gl_ProjectionMatrix * gl_ModelViewMatrix)");
 
-		StringBuilder transform = new StringBuilder("(");
-		// `hasChunkOffset` is always true currently. We need move this branch out to get correct line scale.
-		if (parameters.inputs.isNewLines()) {
+		if (parameters.hasChunkOffset) {
+			boolean doInjection = root.replaceReferenceExpressionsReport(t, "gl_ModelViewMatrix",
+				"(iris_transforms.ModelViewMat * _iris_internal_translate(iris_transforms.ModelOffset))");
+			if (doInjection) {
+				tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
+					"mat4 _iris_internal_translate(vec3 offset) {" +
+						"return mat4(1.0, 0.0, 0.0, 0.0," +
+						"0.0, 1.0, 0.0, 0.0," +
+						"0.0, 0.0, 1.0, 0.0," +
+						"offset.x, offset.y, offset.z, 1.0); }");
+			}
+		} else if (parameters.inputs.isNewLines()) {
 			tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 				"const float iris_VIEW_SHRINK = 1.0 - (1.0 / 256.0);",
 				"const mat4 iris_VIEW_SCALE = mat4(" +
@@ -356,21 +359,12 @@ public class VanillaTransformer {
 					"0.0, iris_VIEW_SHRINK, 0.0, 0.0," +
 					"0.0, 0.0, iris_VIEW_SHRINK, 0.0," +
 					"0.0, 0.0, 0.0, 1.0);");
-			transform.append("iris_VIEW_SCALE * ");
+			root.replaceReferenceExpressions(t, "gl_ModelViewMatrix",
+				"(iris_VIEW_SCALE * iris_transforms.ModelViewMat)");
+		} else {
+			root.rename("gl_ModelViewMatrix", "iris_transforms.ModelViewMat");
 		}
-		transform.append("iris_transforms.ModelViewMat");
-		if (parameters.hasChunkOffset) {
-			tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
-				"mat4 _iris_internal_translate(vec3 offset) {" +
-					"return mat4(1.0, 0.0, 0.0, 0.0," +
-					"0.0, 1.0, 0.0, 0.0," +
-					"0.0, 0.0, 1.0, 0.0," +
-					"offset.x, offset.y, offset.z, 1.0); }");
-			transform.append(" * _iris_internal_translate(iris_transforms.ModelOffset)");
-		}
-		transform.append(")");
-		root.replaceReferenceExpressions(t, "gl_ModelViewMatrix", transform.toString());
-		CommonTransformer.injectForwardZProjection(t, tree);
-		root.replaceReferenceExpressions(t, "gl_ProjectionMatrix", "iris_undoRevZ(iris_ProjMat)");
+
+		root.rename("gl_ProjectionMatrix", "iris_ProjMat");
 	}
 }

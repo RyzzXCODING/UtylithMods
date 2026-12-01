@@ -1,9 +1,8 @@
 package net.irisshaders.iris.gl;
 
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.backend.opengl.GlDevice;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -12,10 +11,9 @@ import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.gl.sampler.SamplerLimits;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.mixin.GlStateManagerAccessor;
-import net.irisshaders.iris.mixin.GpuDeviceAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3i;
@@ -32,7 +30,6 @@ import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.opengl.GL46C;
 import org.lwjgl.opengl.NVXGPUMemoryInfo;
-import org.lwjgl.opengl.ATIMeminfo;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -45,7 +42,7 @@ import java.nio.IntBuffer;
 public class IrisRenderSystem {
 	private static final int[] emptyArray = new int[SamplerLimits.get().getMaxTextureUnits()];
 	private static GpuBufferSlice backupProjection;
-	private static ProjectionMatrixBuffer perspectiveProjectionMatrixBuffer;
+	private static PerspectiveProjectionMatrixBuffer perspectiveProjectionMatrixBuffer;
 	private static ProjectionType backupProjectionType;
 	private static DSAAccess dsaState;
 	private static boolean hasMultibind;
@@ -69,7 +66,7 @@ public class IrisRenderSystem {
 		}
 
 		hasMultibind = GL.getCapabilities().OpenGL45 || GL.getCapabilities().GL_ARB_multi_bind;
-		perspectiveProjectionMatrixBuffer = new ProjectionMatrixBuffer("Iris shadow map projection");
+		perspectiveProjectionMatrixBuffer = new PerspectiveProjectionMatrixBuffer("Iris shadow map projection");
 
 		supportsCompute = GL.getCapabilities().glDispatchCompute != MemoryUtil.NULL;
 		supportsTesselation = GL.getCapabilities().GL_ARB_tessellation_shader || GL.getCapabilities().OpenGL40;
@@ -336,28 +333,16 @@ public class IrisRenderSystem {
 		return GL.getCapabilities().GL_ARB_draw_buffers_blend || GL.getCapabilities().OpenGL40;
 	}
 
-	public static void disableBlend() {
-		for (int i = 0; i < GlStateManagerAccessor.getBLEND_ENABLE().length; i++) {
-			GlStateManager._disableBlend(i);
-		}
-	}
-
-	public static void enableBlend() {
-		for (int i = 0; i < GlStateManagerAccessor.getBLEND_ENABLE().length; i++) {
-			GlStateManager._enableBlend(i);
-		}
-	}
-
 	public static void disableBufferBlend(int buffer) {
 		RenderSystem.assertOnRenderThread();
 		GL32C.glDisablei(GL32C.GL_BLEND, buffer);
-		GlStateManagerAccessor.getBLEND_ENABLE()[buffer] = false;
+		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
 	public static void enableBufferBlend(int buffer) {
 		RenderSystem.assertOnRenderThread();
 		GL32C.glEnablei(GL32C.GL_BLEND, buffer);
-		GlStateManagerAccessor.getBLEND_ENABLE()[buffer] = true;
+		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
 	public static void blendFuncSeparatei(int buffer, int srcRGB, int dstRGB, int srcAlpha, int dstAlpha) {
@@ -475,11 +460,7 @@ public class IrisRenderSystem {
 	}
 
 	public static long getVRAM() {
-		if (GL.getCapabilities().GL_ATI_meminfo) {
-			int[] params = new int[4];
-			GL32C.glGetIntegerv(ATIMeminfo.GL_TEXTURE_FREE_MEMORY_ATI,params);
-			return Math.max(params[1],params[3])* 1024L;
-		} else if (GL.getCapabilities().GL_NVX_gpu_memory_info) {
+		if (GL.getCapabilities().GL_NVX_gpu_memory_info) {
 			return GL32C.glGetInteger(NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX) * 1024L;
 		} else {
 			return 4294967296L;
@@ -576,11 +557,7 @@ public class IrisRenderSystem {
 		return GL46C.glGetAttribLocation(handle, irisNormal);
 	}
 
-	public static GlDevice getGlDevice() {
-		return (GlDevice) ((GpuDeviceAccessor) RenderSystem.getDevice()).getBackend();
-	}
-
-    public interface DSAAccess {
+	public interface DSAAccess {
 		void generateMipmaps(int texture, int target);
 
 		void texParameteri(int texture, int target, int pname, int param);

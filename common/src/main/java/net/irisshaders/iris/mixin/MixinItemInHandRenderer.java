@@ -9,12 +9,11 @@ import net.irisshaders.iris.mixinterface.ItemInHandInterface;
 import net.irisshaders.iris.pathways.HandRenderer;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -25,19 +24,43 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(FirstPersonHandsAndItemsRenderer.class)
-public abstract class MixinItemInHandRenderer {
-
+@Mixin(ItemInHandRenderer.class)
+public abstract class MixinItemInHandRenderer implements ItemInHandInterface {
 	@Shadow
-	public abstract void submitHandsWithItems(float frameInterp, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
+	public abstract void renderHandsWithItems(float f, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, LocalPlayer localPlayer, int i);
 
-	@Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
-	private void iris$skipTranslucentHands(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float partialTicks, float xRot, InteractionHand hand, float attack, ItemStack itemStack, float inverseArmHeight, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, CallbackInfo ci) {
+	@Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
+	private void iris$skipTranslucentHands(AbstractClientPlayer abstractClientPlayer, float f, float g, InteractionHand interactionHand, float h, ItemStack itemStack, float i, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int j, CallbackInfo ci) {
 		if (Iris.isPackInUseQuick()) {
-			if (HandRenderer.INSTANCE.isRenderingSolid() == HandRenderer.INSTANCE.isHandTranslucent(itemStack)) {
+			if (HandRenderer.INSTANCE.isRenderingSolid() && HandRenderer.INSTANCE.isHandTranslucent(interactionHand)) {
+				ci.cancel();
+			} else if (!HandRenderer.INSTANCE.isRenderingSolid() && !HandRenderer.INSTANCE.isHandTranslucent(interactionHand)) {
 				ci.cancel();
 			}
 		}
 	}
 
+	@Unique
+	private HandRenderer customRenderer;
+
+	@Override
+	public void iris$renderHandsWithCustomRenderer(HandRenderer handRenderer, float tickDelta, PoseStack poseStack, SubmitNodeStorage submitNodeCollector, @Nullable LocalPlayer player, int packedLightCoords) {
+		customRenderer = handRenderer;
+		this.renderHandsWithItems(tickDelta, poseStack, submitNodeCollector, player, packedLightCoords);
+		customRenderer = null;
+	}
+
+	@WrapWithCondition(method = "renderHandsWithItems", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderAllFeatures()V"))
+	private boolean iris$wrapHand(FeatureRenderDispatcher instance) {
+		return customRenderer == null;
+	}
+
+	@WrapOperation(method = "renderHandsWithItems", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
+	private void iris$wrapHand2(MultiBufferSource.BufferSource instance, Operation<Void> original) {
+		if (customRenderer == null) {
+			original.call(instance);
+		} else {
+			customRenderer.endRender();
+		}
+	}
 }

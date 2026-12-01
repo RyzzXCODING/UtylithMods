@@ -1,9 +1,8 @@
 package net.irisshaders.iris.mixin;
 
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.backend.common.BaseGpuTexture;
-import com.mojang.renderpearl.backend.opengl.GlTexture;
-import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.TextureFormat;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.mixinterface.GpuTextureInterface;
 import org.lwjgl.opengl.GL46C;
@@ -15,14 +14,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(GlTexture.class)
-public abstract class MixinGpuTexture extends BaseGpuTexture implements GpuTextureInterface {
+public abstract class MixinGpuTexture extends GpuTexture implements GpuTextureInterface {
 	@Unique
 	private boolean mipmapNonLinear;
 
-	public MixinGpuTexture(@Usage int usage, String label, GpuFormat format, int width, int height, int depthOrLayers, int mipLevels) {
-		super(usage, label, format, width, height, depthOrLayers, mipLevels);
+	public MixinGpuTexture(int i, String string, TextureFormat textureFormat, int j, int k, int l, int m) {
+		super(i, string, textureFormat, j, k, l, m);
 	}
-
 
 	@Shadow
 	public abstract int glId();

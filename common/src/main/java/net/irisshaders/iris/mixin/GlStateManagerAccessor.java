@@ -1,6 +1,6 @@
 package net.irisshaders.iris.mixin;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
@@ -11,13 +11,8 @@ public interface GlStateManagerAccessor {
 		throw new UnsupportedOperationException("Not accessed");
 	}
 
-	@Accessor("BLEND_ENABLE")
-	static boolean[] getBLEND_ENABLE() {
-		throw new UnsupportedOperationException("Not accessed");
-	}
-
 	@Accessor("COLOR_MASK")
-	static int[] getCOLOR_MASK() {
+	static GlStateManager.ColorMask getCOLOR_MASK() {
 		throw new UnsupportedOperationException("Not accessed");
 	}
 

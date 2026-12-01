@@ -4,13 +4,14 @@ import net.irisshaders.iris.gui.GuiUtil;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuStringOptionElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenAxis;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 public class SliderElementWidget extends StringElementWidget {
 	private static final int PREVIEW_SLIDER_WIDTH = 4;
@@ -23,7 +24,7 @@ public class SliderElementWidget extends StringElementWidget {
 	}
 
 	@Override
-	public void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta, boolean hovered) {
+	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float tickDelta, boolean hovered) {
 		this.updateRenderParams(35);
 
 
@@ -68,7 +69,7 @@ public class SliderElementWidget extends StringElementWidget {
 		}
 	}
 
-	private void renderSlider(GuiGraphicsExtractor guiGraphics) {
+	private void renderSlider(GuiGraphics guiGraphics) {
 		GuiUtil.bindIrisWidgetsTexture();
 
 		// Draw background button
@@ -85,7 +86,7 @@ public class SliderElementWidget extends StringElementWidget {
 
 		// Draw value label
 		Font font = Minecraft.getInstance().font;
-		guiGraphics.text(font, this.valueLabel, bounds.getCenterInAxis(ScreenAxis.HORIZONTAL) - (int) (font.width(this.valueLabel) * 0.5), bounds.position().y() + 7, 0xFFFFFFFF);
+		guiGraphics.drawString(font, this.valueLabel, bounds.getCenterInAxis(ScreenAxis.HORIZONTAL) - (int) (font.width(this.valueLabel) * 0.5), bounds.position().y() + 7, 0xFFFFFFFF);
 	}
 
 	private void whileDragging(int mouseX) {
@@ -111,7 +112,7 @@ public class SliderElementWidget extends StringElementWidget {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean bl2) {
-		if (event.button() == 1) {
+		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
 			if (Minecraft.getInstance().hasShiftDown()) {
 				if (this.applyOriginalValue()) {
 					this.navigation.refresh();
@@ -167,7 +168,7 @@ public class SliderElementWidget extends StringElementWidget {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (event.button() == 1) {
+		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
 			this.onReleased();
 
 			return true;

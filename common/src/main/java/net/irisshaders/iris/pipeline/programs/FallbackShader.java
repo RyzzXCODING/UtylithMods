@@ -1,29 +1,33 @@
 package net.irisshaders.iris.pipeline.programs;
 
-import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlRenderPass;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
-import com.mojang.renderpearl.util.TextureViewAndSampler;
+import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.opengl.Uniform;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.irisshaders.iris.compat.SkipList;
+import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.gl.blending.BlendModeOverride;
 import net.irisshaders.iris.gl.blending.DepthColorStorage;
 import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
+import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.mixinterface.ShaderInstanceInterface;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.samplers.IrisSamplers;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
-import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL46C;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 
 public class FallbackShader extends GlProgram implements IrisProgram {
@@ -45,45 +49,16 @@ public class FallbackShader extends GlProgram implements IrisProgram {
 		super(programId, string);
 		((ShaderInstanceInterface) this).setShouldSkip(SkipList.NONE);
 
+		List<RenderPipeline.UniformDescription> uniforms = new ArrayList<>(pipeline.getUniforms());
 
-		boolean has1 = false, has2 = false, has0 = false;
-		if (vertexFormat.contains("UV0")) {
-			has0 = true;
-		}
+		uniforms.add(new RenderPipeline.UniformDescription("DynamicTransforms", UniformType.UNIFORM_BUFFER));
+		uniforms.add(new RenderPipeline.UniformDescription("CloudInfo", UniformType.UNIFORM_BUFFER));
+		uniforms.add(new RenderPipeline.UniformDescription("Projection", UniformType.UNIFORM_BUFFER));
+		uniforms.add(new RenderPipeline.UniformDescription("Fog", UniformType.UNIFORM_BUFFER));
+		uniforms.add(new RenderPipeline.UniformDescription("Globals", UniformType.UNIFORM_BUFFER));
+		uniforms.add(new RenderPipeline.UniformDescription("Lighting", UniformType.UNIFORM_BUFFER));
 
-		if (vertexFormat.contains("UV1")) {
-			has1 = true;
-		}
-
-		if (vertexFormat.contains("UV2")) {
-			has2 = true;
-		}
-
-		BindGroupLayout samplr = null;
-
-		if (has0) {
-			if (has1) {
-				if (has2) {
-					samplr = BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2;
-				} else {
-					samplr = BindGroupLayouts.SAMPLER0_SAMPLER1;
-				}
-			} else if (has2) {
-				samplr = BindGroupLayouts.SAMPLER0_SAMPLER2;
-			} else {
-				samplr = BindGroupLayouts.SAMPLER0;
-			}
-		}
-
-		List<BindGroupLayout.UniformDescription> layouts = new ArrayList<>();
-		if (samplr != null) layouts.addAll(samplr.uniforms());
-		layouts.addAll(BindGroupLayouts.DYNAMIC_TRANSFORMS.uniforms());
-		layouts.addAll(BindGroupLayouts.CLOUD_INFO.uniforms());
-		layouts.addAll(BindGroupLayouts.PROJECTION.uniforms());
-		layouts.addAll(BindGroupLayouts.GLOBALS.uniforms());
-		layouts.addAll(BindGroupLayouts.FOG.uniforms());
-
-		super.setupBindGroupLayouts(layouts);
+		setupUniforms(uniforms, pipeline.getSamplers());
 
 		this.parent = parent;
 		this.blendModeOverride = blendModeOverride;
@@ -127,7 +102,7 @@ public class FallbackShader extends GlProgram implements IrisProgram {
 	}
 
 	@Override
-	public void iris$setupState(List<BindGroupLayout.UniformDescription> samplers) {
+	public void iris$setupState(GpuTextureView albedoTex) {
 		isSetUp = true;
 		DepthColorStorage.unlockDepthColor();
 

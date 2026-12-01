@@ -1,42 +1,32 @@
 package net.irisshaders.iris.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlRenderPass;
-import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.ScissorState;
+import com.mojang.blaze3d.opengl.GlCommandEncoder;
+import com.mojang.blaze3d.opengl.GlConst;
+import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.blaze3d.opengl.GlRenderPass;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.opengl.Uniform;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.irisshaders.iris.Iris;
-import net.irisshaders.iris.gl.IrisRenderSystem;
-import net.irisshaders.iris.gl.blending.BlendModeOverride;
 import net.irisshaders.iris.gl.blending.DepthColorStorage;
-import net.irisshaders.iris.pipeline.IrisPipelines;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
-import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
 import net.irisshaders.iris.pipeline.programs.ExtendedShader;
 import net.irisshaders.iris.pipeline.programs.IrisProgram;
-import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.shadows.ShadowRenderingState;
 import net.irisshaders.iris.vertices.ImmediateState;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL33C;
-import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.GL46C;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -49,7 +39,10 @@ import java.util.List;
 public class MixinGlCommandEncoder {
 	@Shadow
 	@Nullable
-	private GlRenderPipeline lastPipeline;
+	private RenderPipeline lastPipeline;
+
+	@Shadow
+	private boolean inRenderPass;
 
 	@Shadow
 	@Nullable
@@ -62,7 +55,7 @@ public class MixinGlCommandEncoder {
 	private List<IrisProgram> programsToClear = new ArrayList<>();
 
 	// Do not change the viewport in the shadow pass.
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_viewport(IIII)V"))
+	@Redirect(method = "createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPass;", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_viewport(IIII)V"))
 	private void changeViewport(int i, int j, int k, int l) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
 			return;
@@ -71,29 +64,8 @@ public class MixinGlCommandEncoder {
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_scissorBox(IIII)V"))
-	private void changeViewport2(int i, int j, int k, int l) {
-		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-            GlStateManager._scissorBox(0, 0, ShadowRenderer.RESOLUTION, ShadowRenderer.RESOLUTION);
-            return;
-		} else {
-			GlStateManager._scissorBox(i, j, k, l);
-		}
-	}
-
-
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/ScissorState;enable(IIII)V"))
-	private void changeViewport3(ScissorState instance, int x, int y, int width, int height) {
-		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-            instance.enable(0, 0, ShadowRenderer.RESOLUTION, ShadowRenderer.RESOLUTION);
-            return;
-		} else {
-            instance.enable(x, y, width, height);
-		}
-	}
-
 	// Do not change the viewport in the shadow pass.
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_glBindFramebuffer(II)V"))
+	@Redirect(method = "createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPass;", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_glBindFramebuffer(II)V"))
 	private void changeFramebuffer(int i, int j) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered() || ImmediateState.safeToMultiply) {
 			this.tempFBO = j;
@@ -103,18 +75,50 @@ public class MixinGlCommandEncoder {
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glDrawBuffers([I)V"))
-	private void iris$changeDrawBuffers(int[] buffers) {
-		if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered() && !ImmediateState.safeToMultiply) {
-			GL33C.glDrawBuffers(buffers);
+	@Redirect(method = "finishRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/opengl/GlStateManager;_glBindFramebuffer(II)V"))
+	private void finishFramebuffer(int i, int j) {
+		if (!ImmediateState.safeToMultiply) {
+			GlStateManager._glBindFramebuffer(i, j);
+		}
+	}
+
+	@Redirect(method = "writeToBuffer", at = @At(value = "FIELD", target = "Lcom/mojang/blaze3d/opengl/GlCommandEncoder;inRenderPass:Z"))
+	private boolean ignore(GlCommandEncoder instance) {
+		if (ImmediateState.temporarilyIgnorePass) {
+			return false;
+		} else {
+			return this.inRenderPass;
+		}
+	}
+
+	@Redirect(method = {
+		"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/platform/NativeImage$Format;IIIIII)V",
+		"writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Lcom/mojang/blaze3d/platform/NativeImage;IIIIIIII)V",
+	}, at = @At(value = "FIELD", target = "Lcom/mojang/blaze3d/opengl/GlCommandEncoder;inRenderPass:Z"))
+	private boolean ignore2(GlCommandEncoder instance) {
+		if (ImmediateState.temporarilyIgnorePass) {
+			return false;
+		} else {
+			return this.inRenderPass;
+		}
+	}
+
+	@Redirect(method = {
+		"createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalInt;Lcom/mojang/blaze3d/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/blaze3d/systems/RenderPass;"
+	}, at = @At(value = "FIELD", target = "Lcom/mojang/blaze3d/opengl/GlCommandEncoder;inRenderPass:Z", ordinal = 0))
+	private boolean ignore3(GlCommandEncoder instance) {
+		if (ImmediateState.temporarilyIgnorePass) {
+			return false;
+		} else {
+			return this.inRenderPass;
 		}
 	}
 
 	@Unique
 	private static GlRenderPass lastPass;
 
-	@Inject(method = "setupDraw", at = @At(value = "FIELD", target = "Lcom/mojang/renderpearl/backend/opengl/GlCommandEncoder;lastPipeline:Lcom/mojang/renderpearl/backend/opengl/GlRenderPipeline;", opcode = Opcodes.GETFIELD), cancellable = true)
-	private void iris$bypassSetup(GlRenderPass glRenderPass, CallbackInfo cir) {
+	@Inject(method = "trySetup", at = @At("HEAD"), cancellable = true)
+	private void iris$bypassSetup(GlRenderPass glRenderPass, Collection<String> collection, CallbackInfoReturnable<Boolean> cir) {
 		DepthColorStorage.unlockDepthColor();
 
 		if (ImmediateState.safeToMultiply && !(glRenderPass.pipeline.program() instanceof ExtendedShader)) {
@@ -122,17 +126,15 @@ public class MixinGlCommandEncoder {
 		}
 
 		lastPass = glRenderPass;
-		if (Iris.isPackInUseQuick() || glRenderPass.iris$getCustomPass() != null) {
-			this.lastPipeline = null;
-		}
 
 		if (glRenderPass.iris$getCustomPass() != null) {
-			cir.cancel();
+			this.lastProgram = null;
 
-			BlendModeOverride.restore();
-			IrisRenderSystem.disableBlend();
+			cir.setReturnValue(true);
+
 			glRenderPass.iris$getCustomPass().setupState();
 
+			RenderPipeline renderPipeline = glRenderPass.pipeline.info();
 
 			if (glRenderPass.isScissorEnabled()) {
 				GlStateManager._enableScissorTest();
@@ -141,43 +143,60 @@ public class MixinGlCommandEncoder {
 				GlStateManager._disableScissorTest();
 			}
 
-			GlStateManager._disableDepthTest();
-			GlStateManager._depthMask(false);
-			GlStateManager._disablePolygonOffset();
-			GlStateManager._disableCull();
-			GlStateManager._colorMask(15);
-		}
-		if (glRenderPass.pipeline.program() instanceof ExtendedShader shader) {
-			ImmediateState.usingTessellation = shader.usesTessellation();
+			if (this.lastPipeline != renderPipeline) {
+				this.lastPipeline = renderPipeline;
+
+				if (renderPipeline.getDepthTestFunction() != DepthTestFunction.NO_DEPTH_TEST) {
+					GlStateManager._enableDepthTest();
+					GlStateManager._depthFunc(GlConst.toGl(renderPipeline.getDepthTestFunction()));
+				} else {
+					GlStateManager._disableDepthTest();
+				}
+
+				if (renderPipeline.isCull()) {
+					GlStateManager._enableCull();
+				} else {
+					GlStateManager._disableCull();
+				}
+
+				GlStateManager._polygonMode(1032, GlConst.toGl(renderPipeline.getPolygonMode()));
+				GlStateManager._depthMask(renderPipeline.isWriteDepth());
+				GlStateManager._colorMask(renderPipeline.isWriteColor(), renderPipeline.isWriteColor(), renderPipeline.isWriteColor(), renderPipeline.isWriteAlpha());
+
+				if (renderPipeline.getDepthBiasConstant() == 0.0F && renderPipeline.getDepthBiasScaleFactor() == 0.0F) {
+					GlStateManager._disablePolygonOffset();
+				} else {
+					GlStateManager._polygonOffset(renderPipeline.getDepthBiasScaleFactor(), renderPipeline.getDepthBiasConstant());
+					GlStateManager._enablePolygonOffset();
+				}
+
+				switch (renderPipeline.getColorLogic()) {
+					case NONE:
+						GlStateManager._disableColorLogicOp();
+						break;
+					case OR_REVERSE:
+						GlStateManager._enableColorLogicOp();
+						GlStateManager._logicOp(5387);
+				}
+			}
 		}
 	}
 
-	@Inject(method = "setupDraw", at = @At("RETURN"))
-	private void iris$trackProgram(GlRenderPass glRenderPass, CallbackInfo ci) {
-		if (glRenderPass.pipeline.program() instanceof IrisProgram irisProgram && !this.programsToClear.contains(irisProgram)) {
-			this.programsToClear.add(irisProgram);
+	@Inject(method = "trySetup", at = @At("RETURN"))
+	private void iris$setupState(GlRenderPass glRenderPass, Collection<String> collection, CallbackInfoReturnable<Boolean> cir) {
+		if (glRenderPass.pipeline.program() instanceof IrisProgram is && !is.iris$isSetUp()) {
+			GlRenderPass.TextureViewAndSampler sam = glRenderPass.samplers.get("Sampler0");
+			if (sam != null && Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline irp) {
+				irp.onSetAlbedoTex(sam.view());
+			}
+			is.iris$setupState(sam == null ? null : sam.view());
+			programsToClear.add(is);
 		}
 	}
 
-	@Inject(method = "submitRenderPass", at = @At("HEAD"))
+	@Inject(method = "finishRenderPass", at = @At("HEAD"))
 	private void iris$clearState(CallbackInfo ci) {
 		programsToClear.forEach(IrisProgram::iris$clearState);
 		programsToClear.clear();
-	}
-
-	@ModifyArg(method = "executeDraws", index = 0, at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;nglMultiDrawElementsBaseVertex(IJIJIJ)V"))
-	private int iris$terrainTessShaderCompat(int mode) {
-		if (mode == GL43C.GL_TRIANGLES && ImmediateState.usingTessellation) {
-			mode = GL43C.GL_PATCHES;
-		}
-		return mode;
-	}
-
-	@ModifyArg(method = "executeDraw", index = 0, at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glDrawElementsInstancedBaseVertex(IIIJII)V"))
-	private int iris$entityTessShaderCompat(int mode) {
-		if (mode == GL43C.GL_TRIANGLES && ImmediateState.usingTessellation) {
-			mode = GL43C.GL_PATCHES;
-		}
-		return mode;
 	}
 }

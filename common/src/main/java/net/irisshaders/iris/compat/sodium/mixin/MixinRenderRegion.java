@@ -1,7 +1,7 @@
 package net.irisshaders.iris.compat.sodium.mixin;
 
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
-import net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch;
+import net.caffeinemc.mods.sodium.client.gl.device.MultiDrawBatch;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
@@ -124,35 +123,23 @@ public class MixinRenderRegion implements ShadowRenderRegion {
 		}
 	}
 
-	@Override
-	public void iris$forceClearBatchFor(TerrainRenderPass pass) {
+	@Inject(method = "clearAllCachedBatches", at = @At("HEAD"))
+	private void iris$clearAllBatches(CallbackInfo ci) {
+		this.iris$forceClearAllBatches();
+	}
+
+	@Inject(method = "clearCachedBatchFor", at = @At("HEAD"))
+	private void iris$clearBatchFor(CallbackInfo ci) {
 		if (this.regularCachedBatches != null) {
-			MultiDrawBatch batch = this.regularCachedBatches.get(pass);
-			if (batch != null) {
+			for(MultiDrawBatch batch : this.regularCachedBatches.values()) {
 				batch.clear();
 			}
 		}
+
 		if (this.shadowCachedBatches != null) {
-			MultiDrawBatch batch = this.shadowCachedBatches.get(pass);
-			if (batch != null) {
+			for(MultiDrawBatch batch : this.shadowCachedBatches.values()) {
 				batch.clear();
 			}
 		}
-		if (this.cachedBatches != null) {
-			MultiDrawBatch batch = this.cachedBatches.get(pass);
-			if (batch != null) {
-				batch.clear();
-			}
-		}
-	}
-
-	@Redirect(method = { "onGeometryBufferChange", "onGeometrySegmentChange", "update" }, at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;clearAllCachedBatches()V"))
-	private void iris$clearAllBatchesAfterGeometryChange(RenderRegion instance) {
-		((ShadowRenderRegion) instance).iris$forceClearAllBatches();
-	}
-
-	@Redirect(method = { "onIndexBufferChange", "onIndexSegmentChange" }, at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;clearCachedBatchFor(Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;)V"))
-	private void iris$clearBatchAfterIndexChange(RenderRegion instance, TerrainRenderPass pass) {
-		((ShadowRenderRegion) instance).iris$forceClearBatchFor(pass);
 	}
 }

@@ -1,7 +1,7 @@
 package net.irisshaders.iris.mixin;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.backend.opengl.Uniform;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.Uniform;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,7 +19,7 @@ public class MixinUniform {
 												  CallbackInfoReturnable<Integer> cir) {
 		int location = cir.getReturnValue();
 
-		if (location == -1 && (name.equals("Sampler0") || name.equals("u_BlockTex"))) {
+		if (location == -1 && name.equals("Sampler0")) {
 			location = GlStateManager._glGetUniformLocation(programId, "tex");
 
 			if (location == -1) {
@@ -37,7 +37,7 @@ public class MixinUniform {
 			location = GlStateManager._glGetUniformLocation(programId, "iris_overlay");
 		}
 
-		if (location == -1 && (name.equals("Sampler2") || name.equals("u_LightTex"))) {
+		if (location == -1 && name.equals("Sampler2")) {
 			location = GlStateManager._glGetUniformLocation(programId, "lightmap");
 		}
 

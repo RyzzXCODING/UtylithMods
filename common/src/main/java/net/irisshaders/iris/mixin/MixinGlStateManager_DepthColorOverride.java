@@ -1,6 +1,6 @@
 package net.irisshaders.iris.mixin;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.irisshaders.iris.gl.blending.DepthColorStorage;
 import net.irisshaders.iris.vertices.ImmediateState;
@@ -15,17 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GlStateManager.class)
 public class MixinGlStateManager_DepthColorOverride {
-	@Inject(method = "_colorMask(I)V", at = @At("HEAD"), cancellable = true, remap = false)
-	private static void iris$colorMaskLock(int writeMask, CallbackInfo ci) {
+	@Inject(method = "_colorMask", at = @At("HEAD"), cancellable = true, remap = false)
+	private static void iris$colorMaskLock(boolean red, boolean green, boolean blue, boolean alpha, CallbackInfo ci) {
 		if (DepthColorStorage.isDepthColorLocked()) {
-			DepthColorStorage.deferColorMask(writeMask);
-			ci.cancel();
-		}
-	}
-	@Inject(method = "_colorMask(II)V", at = @At("HEAD"), cancellable = true, remap = false)
-	private static void iris$colorMaskLock(int index, int writeMask, CallbackInfo ci) {
-		if (DepthColorStorage.isDepthColorLocked()) {
-			DepthColorStorage.deferColorMask(index, writeMask);
+			DepthColorStorage.deferColorMask(red, green, blue, alpha);
 			ci.cancel();
 		}
 	}
@@ -38,7 +31,7 @@ public class MixinGlStateManager_DepthColorOverride {
 		}
 	}
 
-	@Redirect(method = "_drawElements", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glDrawElements(IIIJ)V"), remap = false)
+	@Redirect(method = "_drawElements", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDrawElements(IIIJ)V"), remap = false)
 	private static void iris$modify(int mode, int count, int type, long indices) {
 		if (mode == GL43C.GL_TRIANGLES && ImmediateState.usingTessellation) {
 			mode = GL43C.GL_PATCHES;

@@ -1,6 +1,6 @@
 package net.irisshaders.iris.gl.image;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import net.irisshaders.iris.gl.GLDebug;
 import net.irisshaders.iris.gl.GlResource;
 import net.irisshaders.iris.gl.IrisRenderSystem;
@@ -66,11 +66,7 @@ public class GlImage extends GlResource {
 		IrisRenderSystem.texParameteri(texture, target.getGlType(), GL20C.GL_TEXTURE_MAX_LOD, 0);
 		IrisRenderSystem.texParameterf(texture, target.getGlType(), GL20C.GL_TEXTURE_LOD_BIAS, 0.0F);
 
-		clear();
-	}
-
-	public void clear() {
-		ARBClearTexture.glClearTexImage(getGlId(), 0, format.getGlFormat(), pixelType.getGlFormat(), (int[]) null);
+		ARBClearTexture.glClearTexImage(texture, 0, format.getGlFormat(), pixelType.getGlFormat(), (int[]) null);
 	}
 
 	public String getName() {

@@ -8,8 +8,6 @@ import net.irisshaders.iris.helpers.Tri;
 import net.irisshaders.iris.pipeline.transform.Patch;
 import net.irisshaders.iris.shaderpack.texture.TextureStage;
 
-import java.util.Set;
-
 public class VanillaParameters extends GeometryInfoParameters {
 	public final AlphaTest alpha;
 	public final ShaderAttributeInputs inputs;
@@ -20,10 +18,10 @@ public class VanillaParameters extends GeometryInfoParameters {
 
 	public VanillaParameters(
 		Patch patch,
-		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, Set<String> textureOverrides,
+		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap,
 		AlphaTest alpha, boolean isLines, boolean isClouds, boolean hasChunkOffset,
 		ShaderAttributeInputs inputs, boolean hasGeometry, boolean hasTesselation) {
-		super(patch, textureMap, textureOverrides, hasGeometry, hasTesselation);
+		super(patch, textureMap, hasGeometry, hasTesselation);
 		this.alpha = alpha;
 		this.isLines = isLines;
 		this.isClouds = isClouds;

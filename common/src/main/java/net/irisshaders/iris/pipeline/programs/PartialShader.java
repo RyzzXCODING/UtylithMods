@@ -1,6 +1,6 @@
 package net.irisshaders.iris.pipeline.programs;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 
 import java.util.Objects;
@@ -29,7 +29,6 @@ public final class PartialShader {
 	public int getFinally() {
 		if (!hasUnbound) {
 			hasUnbound = true;
-			IrisBindings.apply(program);
 			detachIfValid(program, vertexS);
 			detachIfValid(program, fragS);
 			detachIfValid(program, geometryS);

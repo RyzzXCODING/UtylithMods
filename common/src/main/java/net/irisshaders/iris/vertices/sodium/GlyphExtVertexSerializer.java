@@ -1,12 +1,11 @@
 package net.irisshaders.iris.vertices.sodium;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.caffeinemc.mods.sodium.api.memory.MemoryIntrinsics;
 import net.caffeinemc.mods.sodium.api.vertex.serializer.VertexSerializer;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
-import org.lwjgl.system.MemoryUtil;
 import net.irisshaders.iris.vertices.NormI8;
 import net.irisshaders.iris.vertices.NormalHelper;
 import org.joml.Vector3f;
@@ -14,13 +13,12 @@ import org.lwjgl.system.MemoryUtil;
 
 public class GlyphExtVertexSerializer implements VertexSerializer {
 	private static final int OFFSET_POSITION = 0;
-
-	private static final int OFFSET_MID_TEXTURE = IrisVertexFormats.GLYPH.getElement("mc_midTexCoord").offset();
-	private static final int OFFSET_COLOR =  DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR.getElement("Color").offset();
-	private static final int OFFSET_TEXTURE =  DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR.getElement("UV0").offset();
-	private static final int OFFSET_LIGHT =  DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR.getElement("UV2").offset();
-	private static final int OFFSET_NORMAL = IrisVertexFormats.GLYPH.getElement("Normal").offset();
-	private static final int OFFSET_TANGENT = IrisVertexFormats.GLYPH.getElement("at_tangent").offset();
+	private static final int OFFSET_COLOR = 12;
+	private static final int OFFSET_TEXTURE = 16;
+	private static final int OFFSET_MID_TEXTURE = IrisVertexFormats.GLYPH.getOffset(IrisVertexFormats.MID_TEXTURE_ELEMENT);
+	private static final int OFFSET_LIGHT = 24;
+	private static final int OFFSET_NORMAL = IrisVertexFormats.GLYPH.getOffset(VertexFormatElement.NORMAL);
+	private static final int OFFSET_TANGENT = IrisVertexFormats.GLYPH.getOffset(IrisVertexFormats.TANGENT_ELEMENT);
 	private static final QuadViewEntity quad = new QuadViewEntity();
 	private static final Vector3f saveNormal = new Vector3f();
 	private static final int STRIDE = IrisVertexFormats.GLYPH.getVertexSize();
@@ -67,7 +65,7 @@ public class GlyphExtVertexSerializer implements VertexSerializer {
 			MemoryUtil.memPutShort(dst + 36, (short) CapturedRenderingState.INSTANCE.getCurrentRenderedItem());
 
 			if (i != 3) {
-				src += DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR.getVertexSize();
+				src += DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP.getVertexSize();
 				dst += IrisVertexFormats.GLYPH.getVertexSize();
 			}
 		}

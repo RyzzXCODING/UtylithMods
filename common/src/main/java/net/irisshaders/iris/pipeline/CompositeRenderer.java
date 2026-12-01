@@ -3,22 +3,20 @@ package net.irisshaders.iris.pipeline;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.backend.opengl.GlBuffer;
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.irisshaders.iris.features.FeatureFlags;
 import net.irisshaders.iris.gl.GLDebug;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.gl.blending.BlendModeOverride;
+import net.irisshaders.iris.gl.blending.BlendModeStorage;
 import net.irisshaders.iris.gl.buffer.ShaderStorageBufferHolder;
 import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
 import net.irisshaders.iris.gl.framebuffer.ViewportData;
@@ -58,28 +56,28 @@ import net.irisshaders.iris.uniforms.FrameUpdateNotifier;
 import net.irisshaders.iris.uniforms.custom.CustomUniforms;
 import net.irisshaders.iris.vertices.ImmediateState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
-import org.lwjgl.opengl.GL46C;
 
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Supplier;
 
 public class CompositeRenderer {
 	public static final RenderPipeline COMPOSITE_PIPELINE = RenderPipeline.builder()
-		.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
-		.withColorTargetState(ColorTargetState.DEFAULT)
-		.withLocation(Identifier.fromNamespaceAndPath("iris", "composite")).withVertexShader(Identifier.fromNamespaceAndPath("iris", "core/screenquad")).withFragmentShader("core/blit_screen").withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
-		.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
-		.withPrimitiveTopology(PrimitiveTopology.QUADS)
+		.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+		.withDepthWrite(false)
+		.withColorWrite(true)
+		.withoutBlend()
+		.withLocation(Identifier.fromNamespaceAndPath("iris", "composite")).withVertexShader("core/screenquad").withFragmentShader("core/blit_screen")
+		.withVertexFormat(DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS)
 		.build();
 
 	private final RenderTargets renderTargets;
@@ -205,6 +203,23 @@ public class CompositeRenderer {
 		GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
 	}
 
+	private boolean hasComputes(ComputeSource[][] computes) {
+		boolean hasCompute = false;
+
+		for (int i = 0; i < computes.length; i++) {
+			if (computes[i].length > 0) {
+				for (int j = 0; j < computes[i].length; j++) {
+					if (computes[i][j] != null) {
+						hasCompute = true;
+						break;
+					}
+				}
+			}
+		}
+
+		return hasCompute;
+	}
+
 	private static void setupMipmapping(net.irisshaders.iris.targets.RenderTarget target, boolean readFromAlt) {
 		if (target == null) return;
 
@@ -224,23 +239,6 @@ public class CompositeRenderer {
 		IrisRenderSystem.generateMipmaps(texture, GL20C.GL_TEXTURE_2D);
 
 		target.turnOnMips(readFromAlt);
-	}
-
-	private boolean hasComputes(ComputeSource[][] computes) {
-		boolean hasCompute = false;
-
-		for (int i = 0; i < computes.length; i++) {
-			if (computes[i].length > 0) {
-				for (int j = 0; j < computes[i].length; j++) {
-					if (computes[i][j] != null) {
-						hasCompute = true;
-						break;
-					}
-				}
-			}
-		}
-
-		return hasCompute;
 	}
 
 	public ImmutableSet<Integer> getFlippedAtLeastOnceFinal() {
@@ -273,66 +271,66 @@ public class CompositeRenderer {
 
 		GLDebug.pushGroup(20 + compositePass.ordinal(), compositePass.name().toLowerCase(Locale.ROOT));
 
-		com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 
-		GpuBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(6);
-		var type = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).type();
+		GpuBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).getBuffer(6);
+		VertexFormat.IndexType type = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
 
-		FullScreenQuadRenderer.INSTANCE.bind();
-		GlStateManager._colorMask(15);
+		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Composites", Minecraft.getInstance().getMainRenderTarget().getColorTextureView(), OptionalInt.empty())) {
+			renderPass.setPipeline(COMPOSITE_PIPELINE);
+			renderPass.setIndexBuffer(indices, type);
+			renderPass.setVertexBuffer(0, FullScreenQuadRenderer.INSTANCE.getQuad());
 
-		for (int i = 0, passesSize = passes.size(); i < passesSize; i++) {
-			Pass compositePass = passes.get(i);
-			GLDebug.pushGroup(20 * this.compositePass.ordinal() + i, compositePass.name);
-			boolean ranCompute = false;
-			for (ComputeProgram computeProgram : compositePass.computes) {
-				if (computeProgram != null) {
-					ranCompute = true;
-					computeProgram.use();
-					this.customUniforms.push(computeProgram);
-					computeProgram.dispatch(main.width, main.height);
+			for (int i = 0, passesSize = passes.size(); i < passesSize; i++) {
+				Pass compositePass = passes.get(i);
+				GLDebug.pushGroup(20 * this.compositePass.ordinal() + i, compositePass.name);
+				boolean ranCompute = false;
+				for (ComputeProgram computeProgram : compositePass.computes) {
+					if (computeProgram != null) {
+						ranCompute = true;
+						computeProgram.use();
+						this.customUniforms.push(computeProgram);
+						computeProgram.dispatch(main.width, main.height);
+					}
 				}
-			}
 
-			if (ranCompute) {
-				IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
-			}
+				if (ranCompute) {
+					IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+				}
 
-			Program.unbind();
+				Program.unbind();
 
-			if (compositePass instanceof ComputeOnlyPass) {
+				if (compositePass instanceof ComputeOnlyPass) {
+					GLDebug.popGroup();
+					continue;
+				}
+
+				if (!compositePass.mipmappedBuffers.isEmpty()) {
+					GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+
+					for (int index : compositePass.mipmappedBuffers) {
+						setupMipmapping(CompositeRenderer.this.renderTargets.get(index), compositePass.stageReadsFromAlt.contains(index));
+					}
+				}
+
+				renderPass.iris$setCustomPass(compositePass);
+
+				float scaledWidth = compositePass.viewWidth * compositePass.viewportScale.scale();
+				float scaledHeight = compositePass.viewHeight * compositePass.viewportScale.scale();
+				int beginWidth = (int) (compositePass.viewWidth * compositePass.viewportScale.viewportX());
+				int beginHeight = (int) (compositePass.viewHeight * compositePass.viewportScale.viewportY());
+				GlStateManager._viewport(beginWidth, beginHeight, (int) scaledWidth, (int) scaledHeight);
+
+				compositePass.program.use();
+
+				// program is the identifier for composite :shrug:
+				this.customUniforms.push(compositePass.program);
+
+				renderPass.drawIndexed(0, 0, 6, 1);
+
+				BlendModeOverride.restore();
 				GLDebug.popGroup();
-				continue;
 			}
-
-			if (!compositePass.mipmappedBuffers.isEmpty()) {
-				GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
-
-				for (int index : compositePass.mipmappedBuffers) {
-					setupMipmapping(CompositeRenderer.this.renderTargets.get(index), compositePass.stageReadsFromAlt.contains(index));
-				}
-			}
-
-			compositePass.setupState();
-
-			float scaledWidth = compositePass.viewWidth * compositePass.viewportScale.scale();
-			float scaledHeight = compositePass.viewHeight * compositePass.viewportScale.scale();
-			int beginWidth = (int) (compositePass.viewWidth * compositePass.viewportScale.viewportX());
-			int beginHeight = (int) (compositePass.viewHeight * compositePass.viewportScale.viewportY());
-			GlStateManager._viewport(beginWidth, beginHeight, (int) scaledWidth, (int) scaledHeight);
-			GlStateManager._scissorBox(beginWidth, beginHeight, (int) scaledWidth, (int) scaledHeight);
-			GlStateManager._disableScissorTest();
-
-			compositePass.program.use();
-
-			// program is the identifier for composite :shrug:
-			this.customUniforms.push(compositePass.program);
-			GlStateManager._glBindBuffer(GL46C.GL_ELEMENT_ARRAY_BUFFER , ((GlBuffer) indices).handle);
-
-			GlStateManager._drawElements(GL46C.GL_TRIANGLES, 6, GlConst.toGl(type), 0);
-
-			BlendModeOverride.restore();
-			GLDebug.popGroup();
 		}
 
 
@@ -368,7 +366,7 @@ public class CompositeRenderer {
 			source.getName(),
 			source.getVertexSource().orElseThrow(NullPointerException::new),
 			source.getGeometrySource().orElse(null),
-			source.getFragmentSource().orElseThrow(NullPointerException::new), textureStage, pipeline.getTextureMap(), pipeline.getTextureOverrides(textureStage));
+			source.getFragmentSource().orElseThrow(NullPointerException::new), textureStage, pipeline.getTextureMap());
 		String vertex = transformed.get(PatchShaderType.VERTEX);
 		String geometry = transformed.get(PatchShaderType.GEOMETRY);
 		String fragment = transformed.get(PatchShaderType.FRAGMENT);
@@ -410,7 +408,7 @@ public class CompositeRenderer {
 		}
 
 		// TODO: Don't duplicate this with FinalPassRenderer
-		centerDepthSampler.setUsage(builder.addDynamicSampler(centerDepthSampler::getCenterDepthTexture, GlSampler.NEAREST, "iris_centerDepthSmooth"));
+		centerDepthSampler.setUsage(builder.addDynamicSampler(centerDepthSampler::getCenterDepthTexture,  GlSampler.NEAREST,  "iris_centerDepthSmooth"));
 
 		Program build = builder.build();
 
@@ -432,7 +430,7 @@ public class CompositeRenderer {
 				ProgramBuilder builder;
 
 				try {
-					String transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElse(null), textureStage, pipeline.getTextureMap(), pipeline.getTextureOverrides(textureStage));
+					String transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElse(null), textureStage, pipeline.getTextureMap());
 
 					ShaderPrinter.printProgram(source.getName()).addSource(PatchShaderType.COMPUTE, transformed).print();
 
@@ -511,13 +509,12 @@ public class CompositeRenderer {
 
 		@Override
 		public void setupState() {
-			GlStateManager._colorMask(0xFFFFFFFF);
 			framebuffer.bind();
 			if (blendModeOverride != null) {
 				blendModeOverride.apply();
 			} else {
-				BlendModeOverride.restore();
-				IrisRenderSystem.disableBlend();
+				BlendModeStorage.restoreBlend();
+				GlStateManager._disableBlend();
 			}
 		}
 	}

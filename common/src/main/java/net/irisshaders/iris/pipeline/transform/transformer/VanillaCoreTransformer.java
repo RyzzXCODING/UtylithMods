@@ -50,9 +50,9 @@ public class VanillaCoreTransformer {
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS, """
 			layout(std140) uniform iris_DynamicTransforms {
 			    mat4 ModelViewMat;
-			    mat4 TextureMat;
 			    vec4 ColorModulator;
 			    vec3 ModelOffset;
+			    mat4 TextureMat;
 			} iris_transforms;
 			""",
 			"""
@@ -63,32 +63,27 @@ public class VanillaCoreTransformer {
 			"""
 				layout(std140) uniform iris_Globals {
     ivec3 CameraBlockPos;
-    float GlintAlpha;
     vec3 CameraOffset;
-    float GameTime;
     vec2 ScreenSize;
+    float GlintAlpha;
+    float GameTime;
     int MenuBlurRadius;
-    int UseRgss;
 				} iris_globalInfo;
 				""");
 
 		CommonTransformer.transform(t, tree, root, parameters, true);
-		CommonTransformer.replaceMidBlock(t, tree, root, parameters);
 		root.rename("alphaTestRef", "iris_currentAlphaTest");
 		root.replaceReferenceExpressions(t, "modelViewMatrix", "iris_transforms.ModelViewMat");
 		root.replaceReferenceExpressions(t, "gl_ModelViewMatrix", "iris_transforms.ModelViewMat");
 		root.rename("modelViewMatrixInverse", "iris_ModelViewMatInverse");
 		root.rename("gl_ModelViewMatrixInverse", "iris_ModelViewMatInverse");
-		CommonTransformer.injectForwardZProjection(t, tree);
-		root.replaceReferenceExpressions(t, "projectionMatrix", "iris_undoRevZ(iris_ProjMat)");
-		root.replaceReferenceExpressions(t, "gl_ProjectionMatrix", "iris_undoRevZ(iris_ProjMat)");
+		root.replaceReferenceExpressions(t, "projectionMatrix", "iris_ProjMat");
+		root.replaceReferenceExpressions(t, "gl_ProjectionMatrix", "iris_ProjMat");
 		root.rename("projectionMatrixInverse", "iris_ProjMatInverse");
 		root.rename("gl_ProjectionMatrixInverse", "iris_ProjMatInverse");
+		root.replaceReferenceExpressions(t, "textureMatrix", "iris_transforms.TextureMat");
 
-		String textureMatrix = parameters.inputs.isGlint() && parameters.inputs.hasOverlay() ? "mat4(1.0)" : "iris_transforms.TextureMat";
-		root.replaceReferenceExpressions(t, "textureMatrix", textureMatrix);
-		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix0, textureMatrix);
-
+		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix0, "iris_transforms.TextureMat");
 		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix1,
 			"mat4(vec4(0.00390625, 0.0, 0.0, 0.0), vec4(0.0, 0.00390625, 0.0, 0.0), vec4(0.0, 0.0, 0.00390625, 0.0), vec4(0.03125, 0.03125, 0.03125, 1.0))");
 		root.replaceExpressionMatches(t, CommonTransformer.glTextureMatrix2,
@@ -101,8 +96,6 @@ public class VanillaCoreTransformer {
 		CommonTransformer.upgradeStorageQualifiers(t, tree, root, parameters);
 
 		if (parameters.type == PatchShaderType.VERTEX) {
-			CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
-
 			root.replaceReferenceExpressions(t, "gl_Vertex", "vec4(iris_Position, 1.0)");
 			root.rename("vaPosition", "iris_Position");
 			if (parameters.inputs.hasColor()) {
@@ -134,6 +127,5 @@ public class VanillaCoreTransformer {
 			addIfNotExists(root, t, tree, "iris_UV1", Type.F32VEC2, StorageType.IN);
 			addIfNotExists(root, t, tree, "iris_UV2", Type.F32VEC2, StorageType.IN);
 		}
-
 	}
 }

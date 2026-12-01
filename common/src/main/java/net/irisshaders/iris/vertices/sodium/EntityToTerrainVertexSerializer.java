@@ -6,14 +6,10 @@ import net.caffeinemc.mods.sodium.api.vertex.format.common.EntityVertex;
 import net.caffeinemc.mods.sodium.api.vertex.serializer.VertexSerializer;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
-import org.lwjgl.system.MemoryUtil;
 import net.irisshaders.iris.vertices.NormalHelper;
 import org.lwjgl.system.MemoryUtil;
 
 public class EntityToTerrainVertexSerializer implements VertexSerializer {
-	private static final int MIDCOORD = IrisVertexFormats.TERRAIN.getElement("mc_midTexCoord").offset();
-	private static final int TANGENT = IrisVertexFormats.TERRAIN.getElement("at_tangent").offset();
-
 	@Override
 	public void serialize(long src, long dst, int vertexCount) {
 		// Only accept quads, to be safe
@@ -38,9 +34,9 @@ public class EntityToTerrainVertexSerializer implements VertexSerializer {
 				MemoryUtil.memPutInt(dst + 28, normal);
 				MemoryUtil.memPutShort(dst + 32, (short) CapturedRenderingState.INSTANCE.getCurrentRenderedEntity());
 				MemoryUtil.memPutShort(dst + 34, (short) CapturedRenderingState.INSTANCE.getCurrentRenderedBlockEntity());
-				MemoryUtil.memPutFloat(dst + MIDCOORD, midU);
-				MemoryUtil.memPutFloat(dst + MIDCOORD + 4, midV);
-				MemoryUtil.memPutInt(dst + TANGENT, tangent);
+				MemoryUtil.memPutFloat(dst + 36, midU);
+				MemoryUtil.memPutFloat(dst + 40, midV);
+				MemoryUtil.memPutInt(dst + 44, tangent);
 				MemoryUtil.memPutInt(dst + 48, 0);
 
 				src += EntityVertex.STRIDE;

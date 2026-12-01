@@ -10,8 +10,7 @@ import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.Entity;
@@ -22,15 +21,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Hud.class)
+@Mixin(Gui.class)
 public class MixinGui {
 	@Shadow
 	@Final
 	private Minecraft minecraft;
 
-	@WrapMethod(method = "extractRenderState")
-	public void iris$handleHudHidingScreens(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
-		Screen screen = this.minecraft.gui.screen();
+	@Shadow
+	@Final
+	private DebugScreenOverlay debugOverlay;
+
+	@WrapMethod(method = "render")
+	public void iris$handleHudHidingScreens(GuiGraphics guiGraphics, DeltaTracker deltaTracker, Operation<Void> original) {
+		Screen screen = this.minecraft.screen;
 
 		if (screen instanceof HudHideable) {
 			return;
@@ -38,8 +41,17 @@ public class MixinGui {
 
 		GLDebug.pushGroup(1000, "GUI");
 
-		original.call(graphics, deltaTracker);
+		original.call(guiGraphics, deltaTracker);
 
 		GLDebug.popGroup();
+	}
+
+	@Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
+	private void iris$disableVignetteRendering(GuiGraphics pGui0, Entity pEntity1, CallbackInfo ci) {
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+
+		if (pipeline != null && !pipeline.shouldRenderVignette()) {
+			ci.cancel();
+		}
 	}
 }

@@ -1,10 +1,9 @@
 package net.irisshaders.iris.mixin.vertices;
 
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.pipeline.programs.VertexFormatExtension;
@@ -26,17 +25,16 @@ import java.util.List;
 @Mixin(VertexFormat.class)
 public abstract class MixinVertexFormat implements VertexFormatExtension {
 	@Shadow
-	public abstract List<VertexFormatElement> getElements();
+	public abstract List<String> getElementAttributeNames();
 
 	@Unique
-	private static final ImmutableSet<String> ATTRIBUTE_LIST = ImmutableSet.of("Position", "Color", "Normal", "UV0", "UV1", "UV2", "UV3", "LineWidth");
+	private static final ImmutableSet<String> ATTRIBUTE_LIST = ImmutableSet.of("Position", "Color", "Normal", "UV0", "UV1", "UV2", "LineWidth");
 
 	@Override
 	public void bindAttributesIris(boolean isFallback, int i) {
 		int j = 0;
 
-		for (VertexFormatElement x : this.getElements()) {
-			var string = x.name();
+		for (String string : this.getElementAttributeNames()) {
 			GlStateManager._glBindAttribLocation(i, j, ATTRIBUTE_LIST.contains(string) && !isFallback ? "iris_" + string : string);
 			j++;
 		}

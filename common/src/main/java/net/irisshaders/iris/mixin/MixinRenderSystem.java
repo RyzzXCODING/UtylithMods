@@ -1,12 +1,11 @@
 package net.irisshaders.iris.mixin;
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.blaze3d.shaders.ShaderSource;
+import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.gl.GLDebug;
 import net.irisshaders.iris.gl.IrisRenderSystem;
@@ -23,7 +22,7 @@ import java.util.function.BiFunction;
 @Mixin(RenderSystem.class)
 public class MixinRenderSystem {
 	@Inject(method = "initRenderer", at = @At("RETURN"), remap = false)
-	private static void iris$onRendererInit(GpuDevice device, CallbackInfo ci) {
+	private static void iris$onRendererInit(long l, int i, boolean bl, ShaderSource shaderSource, boolean bl2, CallbackInfo ci) {
 		Iris.duringRenderSystemInit();
 		GLDebug.reloadDebugState();
 		IrisRenderSystem.initRenderer();

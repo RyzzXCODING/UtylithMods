@@ -1,14 +1,7 @@
 package net.irisshaders.iris.gl.state;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-
-import java.util.List;
-
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
-import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
-import net.irisshaders.iris.uniforms.CapturedRenderingState;
+import com.mojang.blaze3d.vertex.VertexFormat;
 
 public class ShaderAttributeInputs {
 	private boolean ie;
@@ -19,9 +12,7 @@ public class ShaderAttributeInputs {
 	private boolean normal;
 	private boolean newLines;
 	private boolean glint;
-	private boolean specialGlint;
 	private boolean text;
-	private int entityComponents;
 	// WARNING: adding new fields requires updating hashCode and equals methods!
 
 	public ShaderAttributeInputs(VertexFormat format, boolean isFullbright, boolean isLines, boolean glint, boolean text, boolean ie) {
@@ -31,17 +22,8 @@ public class ShaderAttributeInputs {
 
 		this.newLines = isLines;
 
-        if (format == null) {
-            // Sodium. Get current.
-            format = WorldRenderingSettings.INSTANCE.getVertexFormat().getVertexFormat();
-        }
-
-		this.specialGlint = glint && format.contains("UV3");
-
-		format.getElements().forEach(n -> {
-			var name = n.name();
-
-			if ("Color".equals(name) || "a_Color".equals(name)) {
+		format.getElementAttributeNames().forEach(name -> {
+			if ("Color".equals(name)) {
 				color = true;
 			}
 
@@ -49,7 +31,7 @@ public class ShaderAttributeInputs {
 				newLines = true;
 			}
 
-			if ("UV0".equals(name) || "a_TexCoord".equals(name)) {
+			if ("UV0".equals(name)) {
 				tex = true;
 			}
 
@@ -57,26 +39,14 @@ public class ShaderAttributeInputs {
 				overlay = true;
 			}
 
-			if (("UV2".equals(name) || "a_LightAndData".equals(name)) && !isFullbright) {
+			if ("UV2".equals(name) && !isFullbright) {
 				light = true;
 			}
 
-			if ("Normal".equals(name) || "iris_Normal".equals(name)) {
+			if ("Normal".equals(name)) {
 				normal = true;
 			}
 		});
-
-		// Packs declare mc_Entity as a float, so it reads back zero and the transformer has to
-		// redeclare it. Zero here means there is nothing to fix.
-		List<VertexFormatElement> elements = format.getElements();
-		for (int index = 0; index < elements.size(); index++) {
-			VertexFormatElement element = elements.get(index);
-			String name = element.name();
-
-			if ("mc_Entity".equals(name) && (element.format().componentType() == GpuFormat.ComponentType.SINT_16 || element.format().componentType() == GpuFormat.ComponentType.SINT_32)) {
-				entityComponents = element.format().componentCount();
-			}
-		}
 	}
 
 	public ShaderAttributeInputs(boolean color, boolean tex, boolean overlay, boolean light, boolean normal) {
@@ -115,14 +85,6 @@ public class ShaderAttributeInputs {
 		return glint;
 	}
 
-	public boolean isSpecialGlint() {
-		return specialGlint;
-	}
-
-	public int getEntityComponents() {
-		return entityComponents;
-	}
-
 	@Override
 	public int hashCode() {
 		final int prime = 31;
@@ -134,9 +96,7 @@ public class ShaderAttributeInputs {
 		result = prime * result + (normal ? 1231 : 1237);
 		result = prime * result + (newLines ? 1231 : 1237);
 		result = prime * result + (glint ? 1231 : 1237);
-		result = prime * result + (specialGlint ? 1231 : 1237);
 		result = prime * result + (text ? 1231 : 1237);
-		result = prime * result + entityComponents;
 		return result;
 	}
 
@@ -163,11 +123,7 @@ public class ShaderAttributeInputs {
 			return false;
 		if (glint != other.glint)
 			return false;
-		if (specialGlint != other.specialGlint)
-			return false;
-		if (text != other.text)
-			return false;
-		return entityComponents == other.entityComponents;
+		return text == other.text;
 	}
 
 	public boolean isText() {

@@ -1,6 +1,5 @@
 package net.irisshaders.iris.gui.screen;
 
-import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
@@ -18,9 +17,9 @@ import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.uniforms.FrameUpdateNotifier;
 import net.irisshaders.iris.uniforms.transforms.SmoothedFloat;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -37,6 +36,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -133,36 +133,28 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	}
 
 	@Override
-	protected void extractBlurredBackground(final GuiGraphicsExtractor graphics) {
-		float blurRadius = Math.min(this.minecraft.options.getMenuBackgroundBlurriness(), this.blurTransition.getAsFloat());
-		if (blurRadius >= 1.0F) {
-			graphics.blurBeforeThisStratum();
-		}
-	}
-
-	@Override
-	public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		notifier.onNewFrame();
 		backgroundInit = 1.0f;
 
-		if (Minecraft.getInstance().hasControlDown() && InputConstants.isKeyDown(InputConstants.KEY_D)) {
-			Minecraft.getInstance().gui.setScreen(new ConfirmScreen((option) -> {
+		if (Minecraft.getInstance().hasControlDown() && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), GLFW.GLFW_KEY_D)) {
+			Minecraft.getInstance().setScreen(new ConfirmScreen((option) -> {
 				Iris.setDebug(option);
-				Minecraft.getInstance().gui.setScreen(this);
+				Minecraft.getInstance().setScreen(this);
 			}, Component.literal("Shader debug mode toggle"),
 				Component.literal("Debug mode helps investigate problems and shows shader errors. Would you like to enable it?"),
 				Component.literal("Yes"),
 				Component.literal("No")));
 		}
 
-		if (Minecraft.getInstance().hasControlDown() && InputConstants.isKeyDown(InputConstants.KEY_G)) {
-			Minecraft.getInstance().gui.setScreen(new ConfirmScreen((option) -> {
+		if (Minecraft.getInstance().hasControlDown() && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), GLFW.GLFW_KEY_G)) {
+			Minecraft.getInstance().setScreen(new ConfirmScreen((option) -> {
 				try {
 					Iris.getIrisConfig().setUnknown(option);
 				} catch (IOException e) {
 					throw new RuntimeException(e);
 				}
-				Minecraft.getInstance().gui.setScreen(this);
+				Minecraft.getInstance().setScreen(this);
 			}, Component.literal("Unknown shader toggle"),
 				Component.literal("This allows unknown shaders to load in."),
 				Component.literal("Enable"),
@@ -170,9 +162,15 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		}
 
 		if (!this.guiHidden) {
-			super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+			super.render(guiGraphics, mouseX, mouseY, delta);
+
+			if (optionMenuOpen && this.shaderOptionList != null) {
+				this.shaderOptionList.render(guiGraphics, mouseX, mouseY, delta);
+			} else {
+				this.shaderPackList.render(guiGraphics, mouseX, mouseY, delta);
+			}
 		} else {
-			this.showHideButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+			this.showHideButton.render(guiGraphics, mouseX, mouseY, delta);
 		}
 
 		float previousHoverTimer = this.guiButtonHoverTimer;
@@ -181,15 +179,15 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		}
 
 		if (!this.guiHidden) {
-			guiGraphics.centeredText(this.font, this.title, (int) (this.width * 0.5), 8, 0xFFFFFFFF);
+			guiGraphics.drawCenteredString(this.font, this.title, (int) (this.width * 0.5), 8, 0xFFFFFFFF);
 
 			if (notificationDialog != null && notificationDialogTimer > 0) {
-				guiGraphics.centeredText(this.font, notificationDialog, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
+				guiGraphics.drawCenteredString(this.font, notificationDialog, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
 			} else {
 				if (optionMenuOpen) {
-					guiGraphics.centeredText(this.font, CONFIGURE_TITLE, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
+					guiGraphics.drawCenteredString(this.font, CONFIGURE_TITLE, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
 				} else {
-					guiGraphics.centeredText(this.font, SELECT_TITLE, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
+					guiGraphics.drawCenteredString(this.font, SELECT_TITLE, (int) (this.width * 0.5), 21, 0xFFFFFFFF);
 				}
 			}
 
@@ -202,9 +200,9 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 				// Draw panel
 				GuiUtil.drawPanel(guiGraphics, x, y, COMMENT_PANEL_WIDTH, panelHeight);
 				// Draw text
-				guiGraphics.text(font, this.hoveredElementCommentTitle.orElse(Component.empty()), x + 4, y + 4, 0xFFFFFFFF);
+				guiGraphics.drawString(font, this.hoveredElementCommentTitle.orElse(Component.empty()), x + 4, y + 4, 0xFFFFFFFF);
 				for (int i = 0; i < this.hoveredElementCommentBody.size(); i++) {
-					guiGraphics.text(font, this.hoveredElementCommentBody.get(i), x + 4, (y + 16) + (i * 10), 0xFFFFFFFF);
+					guiGraphics.drawString(font, this.hoveredElementCommentBody.get(i), x + 4, (y + 16) + (i * 10), 0xFFFFFFFF);
 				}
 			}
 		}
@@ -216,13 +214,13 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		TOP_LAYER_RENDER_QUEUE.clear();
 
 		if (this.developmentComponent != null) {
-			guiGraphics.text(font, developmentComponent, 2, this.height - 10, 0xFFFFFFFF);
-			guiGraphics.text(font, irisTextComponent, 2, this.height - 20, 0xFFFFFFFF);
+			guiGraphics.drawString(font, developmentComponent, 2, this.height - 10, 0xFFFFFFFF);
+			guiGraphics.drawString(font, irisTextComponent, 2, this.height - 20, 0xFFFFFFFF);
 		} else if (this.updateComponent != null) {
-			guiGraphics.text(font, updateComponent, 2, this.height - 10, 0xFFFFFFFF);
-			guiGraphics.text(font, irisTextComponent, 2, this.height - 20, 0xFFFFFFFF);
+			guiGraphics.drawString(font, updateComponent, 2, this.height - 10, 0xFFFFFFFF);
+			guiGraphics.drawString(font, irisTextComponent, 2, this.height - 20, 0xFFFFFFFF);
 		} else {
-			guiGraphics.text(font, irisTextComponent, 2, this.height - 10, 0xFFFFFFFF);
+			guiGraphics.drawString(font, irisTextComponent, 2, this.height - 10, 0xFFFFFFFF);
 		}
 	}
 
@@ -232,13 +230,12 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		double x = event.x();
 		double y = event.y();
 		if (this.updateComponent != null && x < widthValue && y > (this.height - 10) && y < this.height) {
-			this.minecraft.gui.setScreen(new ConfirmLinkScreen(bl -> {
+			this.minecraft.setScreen(new ConfirmLinkScreen(bl -> {
 				if (bl) {
-					Iris.getUpdateChecker().getUpdateLink().ifPresent(
-						Blaze3D::openUri);
+					Iris.getUpdateChecker().getUpdateLink().ifPresent(Util.getPlatform()::openUri);
 				}
-				this.minecraft.gui.setScreen(this);
-			}, Iris.getUpdateChecker().getUpdateLink().orElse(null), true));
+				this.minecraft.setScreen(this);
+			}, Iris.getUpdateChecker().getUpdateLink().map(URI::toString).orElse(""), true));
 		}
 		return super.mouseClicked(event, bl2);
 	}
@@ -412,7 +409,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			}
 		} else if (event.isCycleFocus()) {
 			if (!optionMenuOpen) {
-				shaderPackList.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+				shaderPackList.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
 			}
 
 			this.optionMenuOpen = !this.optionMenuOpen;
@@ -427,7 +424,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			this.init();
 
 			this.setFocused(null);
-		} else if (event.key() == InputConstants.KEY_F1 && this.showHideButton != null) {
+		} else if (event.key() == GLFW.GLFW_KEY_F1 && this.showHideButton != null) {
 			this.guiHidden = !guiHidden;
 			this.init();
 		}
@@ -588,7 +585,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			Iris.logger.error("Failed to safely close shaderpack selection!", e);
 		}
 
-		this.minecraft.gui.setScreen(parent);
+		this.minecraft.setScreen(parent);
 	}
 
 	private void dropChangesAndClose() {
@@ -635,7 +632,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	}
 
 	private void openShaderPackFolder() {
-		CompletableFuture.runAsync(() -> Blaze3D.openUri(Iris.getShaderpacksDirectoryManager().getDirectoryUri()));
+		CompletableFuture.runAsync(() -> Util.getPlatform().openUri(Iris.getShaderpacksDirectoryManager().getDirectoryUri()));
 	}
 
 	// Let the screen know if an element is hovered or not, allowing for accurately updating which element is hovered

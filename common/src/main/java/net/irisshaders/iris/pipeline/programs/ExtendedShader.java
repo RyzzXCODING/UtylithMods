@@ -1,12 +1,16 @@
 package net.irisshaders.iris.pipeline.programs;
 
-import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.Uniform;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.logging.LogUtils;
-import net.caffeinemc.mods.sodium.client.render.chunk.ShaderChunkRenderer;
 import net.irisshaders.iris.compat.SkipList;
 import net.irisshaders.iris.gl.GLDebug;
 import net.irisshaders.iris.gl.IrisRenderSystem;
@@ -22,22 +26,20 @@ import net.irisshaders.iris.gl.program.ProgramUniforms;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.gl.uniform.DynamicLocationalUniformHolder;
-import net.irisshaders.iris.helpers.MatrixUtils;
 import net.irisshaders.iris.mixinterface.ShaderInstanceInterface;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
-import net.irisshaders.iris.pipeline.transform.Patch;
 import net.irisshaders.iris.samplers.IrisSamplers;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.shadows.ShadowRenderingState;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.irisshaders.iris.uniforms.custom.CustomUniforms;
 import net.irisshaders.iris.vertices.ImmediateState;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.ARBTextureSwizzle;
+import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.GL46C;
 import org.slf4j.Logger;
@@ -45,6 +47,7 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -85,10 +88,10 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 	private final IrisRenderingPipeline pipeline;
 
 	public ExtendedShader(int programId, String string, VertexFormat vertexFormat, boolean usesTessellation,
-                          GlFramebuffer writingToBeforeTranslucent, GlFramebuffer writingToAfterTranslucent,
-                          BlendModeOverride blendModeOverride, AlphaTest alphaTest,
-                          Consumer<DynamicLocationalUniformHolder> uniformCreator, BiConsumer<SamplerHolder, ImageHolder> samplerCreator, ShaderKey shaderKey,
-                          IrisRenderingPipeline parent, @Nullable List<BufferBlendOverride> bufferBlendOverrides, CustomUniforms customUniforms, Patch patch) throws IOException {
+						  GlFramebuffer writingToBeforeTranslucent, GlFramebuffer writingToAfterTranslucent,
+						  BlendModeOverride blendModeOverride, AlphaTest alphaTest,
+						  Consumer<DynamicLocationalUniformHolder> uniformCreator, BiConsumer<SamplerHolder, ImageHolder> samplerCreator, boolean isIntensity,
+						  IrisRenderingPipeline parent, @Nullable List<BufferBlendOverride> bufferBlendOverrides, CustomUniforms customUniforms) throws IOException {
 		super(programId, string);
 
 		this.pipeline = parent;
@@ -97,50 +100,29 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 
 		((ShaderInstanceInterface) this).setShouldSkip(SkipList.NONE);
 
-		boolean has1 = false, has2 = false, has0 = false;
-		if (vertexFormat.contains("UV0") || vertexFormat.contains("a_TexCoord")) {
+		List<RenderPipeline.UniformDescription> uniformList = new ArrayList<>();
+		List<String> samplerList = new ArrayList<>();
+		uniformList.add(new RenderPipeline.UniformDescription("DynamicTransforms", UniformType.UNIFORM_BUFFER));
+		uniformList.add(new RenderPipeline.UniformDescription("CloudInfo", UniformType.UNIFORM_BUFFER));
+		uniformList.add(new RenderPipeline.UniformDescription("CloudFaces", UniformType.TEXEL_BUFFER, TextureFormat.RED8I));
+		uniformList.add(new RenderPipeline.UniformDescription("Projection", UniformType.UNIFORM_BUFFER));
+		uniformList.add(new RenderPipeline.UniformDescription("Fog", UniformType.UNIFORM_BUFFER));
+		uniformList.add(new RenderPipeline.UniformDescription("Globals", UniformType.UNIFORM_BUFFER));
+
+		if (vertexFormat.contains(VertexFormatElement.UV)) {
 			this.hasUV = true;
-			has0 = true;
+			samplerList.add("Sampler0");
 		}
 
-		if (vertexFormat.contains("UV1")) {
-			has1 = true;
+		if (vertexFormat.contains(VertexFormatElement.UV1)) {
+			samplerList.add("Sampler1");
 		}
 
-		if (vertexFormat.contains("UV2") || vertexFormat.contains("a_LightAndData")) {
-			has2 = true;
+		if (vertexFormat.contains(VertexFormatElement.UV2)) {
+			samplerList.add("Sampler2");
 		}
-        List<BindGroupLayout.UniformDescription> layouts = new ArrayList<>();
 
-		if (patch == Patch.VANILLA) {
-            BindGroupLayout samplr = null;
-
-            if (has0) {
-                if (has1) {
-                    if (has2) {
-                        samplr = BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2;
-                    } else {
-                        samplr = BindGroupLayouts.SAMPLER0_SAMPLER1;
-                    }
-                } else if (has2) {
-                    samplr = BindGroupLayouts.SAMPLER0_SAMPLER2;
-                } else {
-                    samplr = BindGroupLayouts.SAMPLER0;
-                }
-            }
-
-            if (samplr != null) layouts.addAll(samplr.uniforms());
-            layouts.addAll(BindGroupLayouts.DYNAMIC_TRANSFORMS.uniforms());
-            layouts.addAll(BindGroupLayouts.CLOUD_INFO.uniforms());
-            layouts.addAll(BindGroupLayouts.PROJECTION.uniforms());
-            layouts.addAll(BindGroupLayouts.GLOBALS.uniforms());
-            layouts.addAll(BindGroupLayouts.FOG.uniforms());
-        } else {
-            layouts.addAll(ShaderChunkRenderer.BIND_GROUP.uniforms());
-        }
-
-		super.setupBindGroupLayouts(layouts);
-
+		super.setupUniforms(uniformList, samplerList);
 
 		ProgramUniforms.Builder uniformBuilder = ProgramUniforms.builder(string, programId);
 		ProgramSamplers.Builder samplerBuilder = ProgramSamplers.builder(programId, IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
@@ -148,8 +130,6 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 		this.normalMat = GlStateManager._glGetUniformLocation(programId, "iris_NormalMat");
 		ProgramImages.Builder builder = ProgramImages.builder(programId);
 		samplerCreator.accept(samplerBuilder, builder);
-		samplerBuilder.addDynamicSampler(TextureType.TEXTURE_2D,
-										 () -> getGlintSamplerFor(shaderKey, pipeline), null, "glintTexture");
 		customUniforms.mapholderToPass(uniformBuilder, this);
 		this.usesTessellation = usesTessellation;
 
@@ -168,22 +148,7 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 		this.modelViewInverse = GlStateManager._glGetUniformLocation(programId, "iris_ModelViewMatInverse");
 		this.projectionInverse = GlStateManager._glGetUniformLocation(programId, "iris_ProjMatInverse");
 
-		this.intensitySwizzle = shaderKey.isIntensity();
-	}
-
-	private int getGlintSamplerFor(ShaderKey shaderKey,
-								   IrisRenderingPipeline pipeline) {
-		if (shaderKey.isGlint() && shaderKey.getVertexFormat().contains("UV1")) {
-			if (shaderKey == ShaderKey.ENTITIES_CUTOUT_GLINT_ARMOR || shaderKey == ShaderKey.HAND_CUTOUT_GLINT_ARMOR
-				|| shaderKey == ShaderKey.HAND_TRANSLUCENT_GLINT_ARMOR) {
-				return Minecraft.getInstance().getTextureManager().getTexture(
-					ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR).getTexture().iris$getGlId();
-			} else {
-				return Minecraft.getInstance().getTextureManager().getTexture(
-					ItemFeatureRenderer.ENCHANTED_GLINT_ITEM).getTexture().iris$getGlId();
-			}
-		}
-		return pipeline.getWhitePixel().getTexture().iris$getGlId();
+		this.intensitySwizzle = isIntensity;
 	}
 
 	public boolean isIntensitySwizzle() {
@@ -205,36 +170,42 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 	private float[] tempF = new float[9];
 
 	@Override
-	public void iris$setupState(List<BindGroupLayout.UniformDescription> samplers) {
+	public void iris$setupState(GpuTextureView albedoTex) {
 		isSetup = true;
 		DepthColorStorage.unlockDepthColor();
+
+		if (!hasUV) {
+			IrisRenderSystem.bindTextureToUnit(GL46C.GL_TEXTURE_2D, 0, pipeline.getWhitePixel().getTexture().iris$getGlId());
+		}
 
 		CapturedRenderingState.INSTANCE.setCurrentAlphaTest(alphaTest);
 		GlStateManager._glUseProgram(getProgramId());
 
 		if (modelViewInverse > -1) {
-			IrisRenderSystem.uniformMatrix4fv(modelViewInverse, false, RenderSystem.getModelViewMatrixCopy().invert(tempMatrix4f).get(tempFloats));
+			IrisRenderSystem.uniformMatrix4fv(modelViewInverse, false, RenderSystem.getModelViewMatrix().invert(tempMatrix4f).get(tempFloats));
 		}
 
 
 		if (normalMat > -1) {
-			tempF = RenderSystem.getModelViewMatrixCopy().invert(tempMatrix4f).transpose3x3(normalMatrix).get(tempF);
+			tempF = RenderSystem.getModelViewMatrix().invert(tempMatrix4f).transpose3x3(normalMatrix).get(tempF);
 
 			IrisRenderSystem.uniformMatrix3fv(normalMat, false, tempF);
 		}
 
 		if (projectionInverse > -1) {
 			// TODO: This is wrong. (1.21.6)
-			IrisRenderSystem.uniformMatrix4fv(projectionInverse, false, (ShadowRenderingState.areShadowsCurrentlyBeingRendered() ? MatrixUtils.undoRevZ(ShadowRenderer.PROJECTION) : CapturedRenderingState.INSTANCE.getGbufferProjection()).invert(tempMatrix4f).get(tempFloats));
+			IrisRenderSystem.uniformMatrix4fv(projectionInverse, false, (ShadowRenderingState.areShadowsCurrentlyBeingRendered() ? ShadowRenderer.PROJECTION : CapturedRenderingState.INSTANCE.getGbufferProjection()).invert(tempMatrix4f).get(tempFloats));
+		}
+
+		if (intensitySwizzle && albedoTex != null) {
+			IrisRenderSystem.addUnswizzle(albedoTex.texture().iris$getGlId());
+			IrisRenderSystem.texParameteriv(albedoTex.texture().iris$getGlId(), TextureType.TEXTURE_2D.getGlType(), ARBTextureSwizzle.GL_TEXTURE_SWIZZLE_RGBA,
+				new int[]{GL30C.GL_RED, GL30C.GL_RED, GL30C.GL_RED, GL30C.GL_RED});
 		}
 
 		ImmediateState.usingTessellation = usesTessellation;
 
-		if (!hasUV) {
-			IrisRenderSystem.bindTextureToUnit(GL46C.GL_TEXTURE_2D, 0, pipeline.getWhitePixel().getTexture().iris$getGlId());
-		}
-
-		this.samplers.update();
+		samplers.update();
 		uniforms.update();
 
 		customUniforms.push(this);
@@ -259,20 +230,18 @@ public class ExtendedShader extends GlProgram implements IrisProgram {
 		}
 	}
 
+	@Override
+	public Map<String, Uniform> getUniforms() {
+		return super.getUniforms();
+	}
+
 	public boolean hasActiveImages() {
 		return images.getActiveImages() > 0;
 	}
 
 	@Override
 	public int iris$getBlockIndex(int program, CharSequence uniformBlockName) {
-        if (((String) uniformBlockName).contains("u_")) {
-            return GL46C.glGetUniformBlockIndex(program, uniformBlockName);
-        }
 		return GL46C.glGetUniformBlockIndex(program, "iris_" + uniformBlockName);
-	}
-
-	public boolean usesTessellation() {
-		return usesTessellation;
 	}
 
 	@Override

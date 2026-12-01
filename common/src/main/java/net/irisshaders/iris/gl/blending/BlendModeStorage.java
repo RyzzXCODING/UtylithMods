@@ -1,11 +1,12 @@
 package net.irisshaders.iris.gl.blending;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import net.irisshaders.iris.gl.IrisRenderSystem;
 import net.irisshaders.iris.mixin.GlStateManagerAccessor;
+import net.irisshaders.iris.mixin.statelisteners.BooleanStateAccessor;
 
 public class BlendModeStorage {
-	private static final boolean[] originalBlendEnable = new boolean[GlStateManagerAccessor.getBLEND_ENABLE().length];
+	private static boolean originalBlendEnable;
 	private static BlendMode originalBlend;
 	private static boolean blendLocked;
 	private static boolean blendUnknown;
@@ -23,16 +24,16 @@ public class BlendModeStorage {
 			// Only save the previous state if the blend mode wasn't already locked
 			GlStateManager.BlendState blendState = GlStateManagerAccessor.getBLEND();
 
-			System.arraycopy(GlStateManagerAccessor.getBLEND_ENABLE(), 0, originalBlendEnable, 0, originalBlendEnable.length);
+			originalBlendEnable = ((BooleanStateAccessor) blendState.mode).isEnabled();
 			originalBlend = new BlendMode(blendState.srcRgb, blendState.dstRgb, blendState.srcAlpha, blendState.dstAlpha);
 		}
 
 		blendLocked = false;
 
 		if (override == null) {
-			IrisRenderSystem.disableBlend();
+			GlStateManager._disableBlend();
 		} else {
-			IrisRenderSystem.enableBlend();
+			GlStateManager._enableBlend();
 			GlStateManager._blendFuncSeparate(override.srcRgb(), override.dstRgb(), override.srcAlpha(), override.dstAlpha());
 			blendUnknown = false;
 		}
@@ -45,7 +46,7 @@ public class BlendModeStorage {
 			// Only save the previous state if the blend mode wasn't already locked
 			GlStateManager.BlendState blendState = GlStateManagerAccessor.getBLEND();
 
-			System.arraycopy(GlStateManagerAccessor.getBLEND_ENABLE(), 0, originalBlendEnable, 0, originalBlendEnable.length);
+			originalBlendEnable = ((BooleanStateAccessor) blendState.mode).isEnabled();
 			originalBlend = new BlendMode(blendState.srcRgb, blendState.dstRgb, blendState.srcAlpha, blendState.dstAlpha);
 		}
 
@@ -60,8 +61,8 @@ public class BlendModeStorage {
 		blendLocked = true;
 	}
 
-	public static void deferBlendModeToggle(int index, boolean enabled) {
-		originalBlendEnable[index] = enabled;
+	public static void deferBlendModeToggle(boolean enabled) {
+		originalBlendEnable = enabled;
 	}
 
 	public static void deferBlendFunc(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
@@ -75,12 +76,10 @@ public class BlendModeStorage {
 
 		blendLocked = false;
 
-		for (int i = 0; i < originalBlendEnable.length; i++) {
-			if (originalBlendEnable[i]) {
-				GlStateManager._enableBlend(i);
-			} else {
-				GlStateManager._disableBlend(i);
-			}
+		if (originalBlendEnable) {
+			GlStateManager._enableBlend();
+		} else {
+			GlStateManager._disableBlend();
 		}
 
 		GlStateManager._blendFuncSeparate(originalBlend.srcRgb(), originalBlend.dstRgb(),

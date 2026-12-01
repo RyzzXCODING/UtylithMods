@@ -1,7 +1,7 @@
 package net.irisshaders.iris.compat.dh;
 
 import com.google.common.primitives.Ints;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.seibel.distanthorizons.api.interfaces.override.rendering.IDhApiGenericObjectShaderProgram;
 import com.seibel.distanthorizons.api.interfaces.render.IDhApiRenderableBoxGroup;
@@ -29,7 +29,6 @@ import net.irisshaders.iris.pipeline.transform.ShaderPrinter;
 import net.irisshaders.iris.pipeline.transform.TransformPatcher;
 import net.irisshaders.iris.samplers.IrisSamplers;
 import net.irisshaders.iris.shaderpack.programs.ProgramSource;
-import net.irisshaders.iris.shaderpack.texture.TextureStage;
 import net.irisshaders.iris.uniforms.CommonUniforms;
 import net.irisshaders.iris.uniforms.builtin.BuiltinReplacementUniforms;
 import net.irisshaders.iris.uniforms.custom.CustomUniforms;
@@ -164,7 +163,7 @@ public class IrisGenericRenderProgram implements IDhApiGenericObjectShaderProgra
 			source.getTessEvalSource().orElse(null),
 			source.getGeometrySource().orElse(null),
 			source.getFragmentSource().orElseThrow(RuntimeException::new),
-			pipeline.getTextureMap(), pipeline.getTextureOverrides(TextureStage.GBUFFERS_AND_SHADOW));
+			pipeline.getTextureMap());
 		String vertex = transformed.get(PatchShaderType.VERTEX);
 		String tessControl = transformed.get(PatchShaderType.TESS_CONTROL);
 		String tessEval = transformed.get(PatchShaderType.TESS_EVAL);
@@ -238,11 +237,10 @@ public class IrisGenericRenderProgram implements IDhApiGenericObjectShaderProgra
 
 		setUniform(modelViewUniform, toJOML(renderParam.dhModelViewMatrix));
 		setUniform(modelViewInverseUniform, toJOML(renderParam.dhModelViewMatrix).invert());
-		Matrix4f projection = DHCompat.getProjection(renderParam.nearClipPlane, renderParam.farClipPlane);
-		setUniform(projectionUniform, projection);
-		setUniform(projectionInverseUniform, projection.invert(new Matrix4f()));
+		setUniform(projectionUniform, toJOML(renderParam.dhProjectionMatrix));
+		setUniform(projectionInverseUniform, toJOML(renderParam.dhModelViewMatrix).invert());
 		setUniform(normalMatrix3fUniform, toJOML(renderParam.dhModelViewMatrix).invert().transpose3x3(new Matrix3f()));
-		this.setUniform(this.instancedShaderProjectionModelViewMatrixUniform, new Matrix4f(projection).mul(toJOML(renderParam.dhModelViewMatrix)));
+		this.setUniform(this.instancedShaderProjectionModelViewMatrixUniform, toJOML(renderParam.dhProjectionMatrix).mul(toJOML(renderParam.dhModelViewMatrix)));
 
 		samplers.update();
 		uniforms.update();
@@ -283,7 +281,7 @@ public class IrisGenericRenderProgram implements IDhApiGenericObjectShaderProgra
 	public void fillIndirectUniformData(DhApiRenderParam dhApiRenderParam, DhApiRenderableBoxGroupShading dhApiRenderableBoxGroupShading, IDhApiRenderableBoxGroup boxGroup, DhApiVec3d camPos) {
 		bind(dhApiRenderParam);
 		GlStateManager._enableDepthTest();
-		GlStateManager._depthFunc(GL30C.GL_GEQUAL);
+		GlStateManager._depthFunc(GL30C.GL_LEQUAL);
 		this.setUniform(this.instancedShaderOffsetChunkUniform,
 			new DhApiVec3i(
 				getChunkPosFromDouble(boxGroup.getOriginBlockPos().x),

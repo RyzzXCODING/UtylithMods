@@ -1,14 +1,11 @@
 package net.irisshaders.iris.layer;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.irisshaders.iris.mixin.rendertype.RenderTypeAccessor;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.jetbrains.annotations.Nullable;
@@ -41,16 +38,6 @@ public class OuterWrappedRenderType extends RenderType {
 	}
 
 	@Override
-	public boolean hasBlending() {
-		return wrapped.hasBlending();
-	}
-
-	@Override
-	public boolean forceSolidModelPhase() {
-		return wrapped.forceSolidModelPhase();
-	}
-
-	@Override
 	public Optional<RenderType> outline() {
 		return this.wrapped.outline();
 	}
@@ -66,10 +53,10 @@ public class OuterWrappedRenderType extends RenderType {
 	}
 
 	@Override
-	public PreparedRenderType prepare() {
-		var x = wrapped.prepare();
-		((WrappedPreparedRenderType) (Object) x).setRenderWrapper(extra);
-		return x;
+	public void draw(MeshData meshData) {
+		extra.setup();
+		wrapped.draw(meshData);
+		extra.clear();
 	}
 
 	@Override
@@ -98,13 +85,18 @@ public class OuterWrappedRenderType extends RenderType {
 	}
 
 	@Override
+	public int bufferSize() {
+		return wrapped.bufferSize();
+	}
+
+	@Override
 	public VertexFormat format() {
 		return wrapped.format();
 	}
 
 	@Override
-	public PrimitiveTopology primitiveTopology() {
-		return wrapped.primitiveTopology();
+	public VertexFormat.Mode mode() {
+		return wrapped.mode();
 	}
 
 	@Override
