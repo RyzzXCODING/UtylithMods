@@ -8,6 +8,7 @@ plugins {
 repositories {
     mavenLocal()
     maven("https://maven.parchmentmc.org/")
+    maven("https://maven.caffeinemc.net/releases")
 
     exclusiveContent {
         forRepository {
@@ -19,6 +20,10 @@ repositories {
         filter {
             includeGroup("maven.modrinth")
         }
+    }
+    maven {
+        name = "caffeinemcRepositoryReleases"
+        url = uri("https://maven.caffeinemc.net/releases")
     }
 }
 

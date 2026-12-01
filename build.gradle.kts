@@ -6,23 +6,18 @@ plugins {
 
 val MINECRAFT_VERSION by extra { "1.21.11" }
 val NEOFORGE_VERSION by extra { "21.11.5-beta" }
-val FABRIC_LOADER_VERSION by extra { "0.18.1" }
+val FABRIC_LOADER_VERSION by extra { "0.20.1" }
 val FABRIC_API_VERSION by extra { "0.140.2+1.21.11" }
 
-val SODIUM_DEPENDENCY_FABRIC by extra { files(rootDir.resolve("custom_sodium/sodium-fabric-0.8.14+mc1.21.11.jar")) }
-val SODIUM_DEPENDENCY_NEO by extra {
-    files(
-        rootDir.resolve("custom_sodium/net.caffeinemc.sodium-neoforge-0.8.14+mc1.21.11-mod.jar"),
-        rootDir.resolve("custom_sodium/sodium-neoforge-0.8.14+mc1.21.11.jar")
-    )
-}
+val SODIUM_DEPENDENCY_FABRIC by extra { "net.caffeinemc:sodium-fabric:0.8.14+mc1.21.11" }
+val SODIUM_DEPENDENCY_NEO by extra { "net.caffeinemc:sodium-neoforge-mod:0.8.14+mc1.21.11" }
 
 // This value can be set to null to disable Parchment.
 // TODO: Re-add Parchment
 val PARCHMENT_VERSION by extra { null }
 
 // https://semver.org/
-val MOD_VERSION by extra { "1.10.8" }
+val MOD_VERSION by extra { "1.0.0" }
 
 allprojects {
     apply(plugin = "java")

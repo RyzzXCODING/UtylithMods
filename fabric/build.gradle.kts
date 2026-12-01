@@ -13,6 +13,7 @@ val MOD_VERSION: String by rootProject.extra
 
 repositories {
     mavenLocal()
+    maven("https://maven.caffeinemc.net/releases")
     exclusiveContent {
         forRepository {
             maven {
@@ -24,10 +25,14 @@ repositories {
             includeGroup("maven.modrinth")
         }
     }
+    maven {
+        name = "caffeinemcRepositoryReleases"
+        url = uri("https://maven.caffeinemc.net/releases")
+    }
 }
 
 base {
-    archivesName.set("iris-fabric")
+    archivesName.set("Utylith-Mods")
 }
 
 dependencies {
@@ -136,4 +141,15 @@ tasks {
     }
 
     remapJar.get().destinationDirectory = rootDir.resolve("build").resolve("libs")
+}
+
+tasks.register<Copy>("packageArtifact") {
+    dependsOn(tasks.named("remapJar"))
+    val remappedJar = tasks.named<Jar>("remapJar").get().archiveFile
+    into(rootDir.resolve("build").resolve("libs"))
+    from(remappedJar)
+    rename { "Utylith-Mods-${MINECRAFT_VERSION}-Fabric.jar" }
+    doLast {
+        println("Packaged artifact: ${destinationDir.resolve("Utylith-Mods-${MINECRAFT_VERSION}-Fabric.jar")}")
+    }
 }
