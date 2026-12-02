@@ -164,8 +164,8 @@ public final class CommonUniforms {
 			.uniform1i(ONCE, "blockEntityId", () -> -1)
 			.uniform1i(ONCE, "currentRenderedItemId", () -> -1)
 			.uniform1i(PER_FRAME, "anisotropicFiltering", () -> {
-				if (Minecraft.getInstance().options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC) {
-					return Minecraft.getInstance().options.maxAnisotropyValue();
+				if (client.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC) {
+					return client.options.maxAnisotropyValue();
 				} else {
 					return 0;
 				}
@@ -303,6 +303,8 @@ public final class CommonUniforms {
 			client.level.getRainLevel(CapturedRenderingState.INSTANCE.getTickDelta()));
 	}
 
+	private static final Vector2i EYE_BRIGHTNESS_SCRATCH = new Vector2i();
+
 	private static Vector2i getEyeBrightness() {
 		if (client.getCameraEntity() == null || client.level == null) {
 			return ZERO_VECTOR_2i;
@@ -315,7 +317,7 @@ public final class CommonUniforms {
 		int blockLight = client.level.getBrightness(LightLayer.BLOCK, eyeBlockPos);
 		int skyLight = client.level.getBrightness(LightLayer.SKY, eyeBlockPos);
 
-		return new Vector2i(blockLight * 16, skyLight * 16);
+		return EYE_BRIGHTNESS_SCRATCH.set(blockLight * 16, skyLight * 16);
 	}
 
 	private static float getNightVision() {

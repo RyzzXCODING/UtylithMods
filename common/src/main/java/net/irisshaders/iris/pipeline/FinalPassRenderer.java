@@ -243,8 +243,9 @@ public class FinalPassRenderer {
 				}
 			}
 
-			GpuBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(6);
-			var type = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).type();
+			var seqBuf = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+			GpuBuffer indices = seqBuf.getBuffer(6);
+			var type = seqBuf.type();
 
 			try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Final pass", Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty())) {
 				renderPass.setPipeline(RenderSystem.getCompiledPipeline(CompositeRenderer.COMPOSITE_PIPELINE));

@@ -90,8 +90,9 @@ public class CenterDepthSampler {
 
 		hasFirstSample = true;
 
-		GpuBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(6);
-		var type = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).type();
+		var seqBuf = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		GpuBuffer indices = seqBuf.getBuffer(6);
+		var type = seqBuf.type();
 		BlendModeOverride.restore();
 
 		IrisRenderSystem.disableBlend();

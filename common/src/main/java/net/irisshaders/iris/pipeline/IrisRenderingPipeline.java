@@ -198,6 +198,8 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 	private GlFramebuffer defaultFBAlt;
 	private GlFramebuffer defaultFBShadow;
 	private final boolean supportsEndFlash;
+	private static final Vector4f EMPTY_CLEAR_COLOR = new Vector4f(1.0F);
+	private static final Vector4f FOG_COLOR_SCRATCH = new Vector4f();
 	private GlSampler normalSampler = GlSampler.MIPPED_NEAREST, specularSampler = GlSampler.MIPPED_NEAREST;
 
 	private int albedoTex;
@@ -885,7 +887,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 
 		// Make sure we're using texture unit 0 for this.
 		GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
-		Vector4f emptyClearColor = new Vector4f(1.0F);
+		Vector4f emptyClearColor = EMPTY_CLEAR_COLOR;
 
 		GLDebug.pushGroup(100, "Clear textures");
 
@@ -985,7 +987,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 
 		// NB: The alpha value must be 1.0 here, or else you will get a bunch of bugs. Sildur's Vibrant Shaders
 		//     will give you pink reflections and other weirdness if this is zero.
-		Vector4f fogColor = new Vector4f((float) fogColor3.x, (float) fogColor3.y, (float) fogColor3.z, 1.0F);
+		Vector4f fogColor = FOG_COLOR_SCRATCH.set((float) fogColor3.x, (float) fogColor3.y, (float) fogColor3.z, 1.0F);
 
 		for (ClearPass clearPass : passes) {
 			clearPass.execute(fogColor);
@@ -1303,7 +1305,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 
 			// NB: The alpha value must be 1.0 here, or else you will get a bunch of bugs. Sildur's Vibrant Shaders
 			//     will give you pink reflections and other weirdness if this is zero.
-			Vector4f fogColor = new Vector4f((float) fogColor3.x, (float) fogColor3.y, (float) fogColor3.z, 1.0F);
+			Vector4f fogColor = FOG_COLOR_SCRATCH.set((float) fogColor3.x, (float) fogColor3.y, (float) fogColor3.z, 1.0F);
 
 			horizonRenderer.renderHorizon(CapturedRenderingState.INSTANCE.getGbufferModelView(), CapturedRenderingState.INSTANCE.getGbufferProjection(), fogColor);
 		}

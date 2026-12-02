@@ -275,8 +275,9 @@ public class CompositeRenderer {
 
 		com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 
-		GpuBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(6);
-		var type = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).type();
+		var seqBuf = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		GpuBuffer indices = seqBuf.getBuffer(6);
+		var type = seqBuf.type();
 
 		FullScreenQuadRenderer.INSTANCE.bind();
 		GlStateManager._colorMask(15);
