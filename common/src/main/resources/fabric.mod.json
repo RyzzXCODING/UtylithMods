@@ -38,11 +38,10 @@
   ],
   "accessWidener": "iris.accesswidener",
   "depends": {
-    "fabricloader": ">=0.12.3",
-
-    "sodium": [
-      "0.9.x"
-    ]
+    "fabricloader": ">=0.12.3"
+  },
+  "suggests": {
+    "sodium": "0.9.x"
   },
   "breaks": {
     "embeddium": "*",
